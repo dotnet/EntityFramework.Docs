@@ -47,7 +47,7 @@ Here, with `PeriodId` as a foreign key, no index on `PeriodId` alone was created
 
 An index that has a filter, and starts with a foreign key's properties but has more properties after them, no longer counts as covering the foreign key. EF creates the foreign key's own index, in addition to the filtered one. This applies whether the filtered index is added before or after the foreign key, and it is re-evaluated when the filter is added, changed or removed.
 
-A model like the one above now has two indexes: the filtered `(PeriodId, CompanyId)` index and a new `IX_Invoices_PeriodId`. The first migration generated after updating contains a `CreateIndex` for each such foreign key.
+A model like the one above now has two indexes: the filtered `(PeriodId, CompanyId)` index and a new `IX_Invoices_PeriodId`. The same applies to a named index on only `PeriodId` with a filter that excludes other rows, such as `HasIndex(i => i.PeriodId, "IX_Active").HasFilter("[CompanyId] > 0")`. The first migration generated after updating contains a `CreateIndex` for each such foreign key.
 
 This also applies to a filter that EF sets by convention, when it excludes rows that a lookup on the foreign key needs. The filter that SQL Server adds to unique indexes over nullable columns (`[A] IS NOT NULL AND [B] IS NOT NULL`) excludes the rows where any of those columns is null. If one of the nullable columns isn't a foreign key column, those rows are excluded even though a lookup on the foreign key needs them. For example, with SQL Server:
 
@@ -61,7 +61,8 @@ Here SQL Server filters the index with `[PeriodId] IS NOT NULL AND [CompanyId] I
 
 Some cases behave as before:
 
-- An index on exactly the foreign key's properties is still the foreign key's index, whatever its filter and whether or not it has a name. A filter can't be interpreted, and a second index on the same properties would duplicate it. This includes the index that `dotnet ef dbcontext scaffold` generates for an optional one-to-one relationship, such as `HasIndex(i => i.PeriodId, "IX_Invoices_PeriodId").IsUnique().HasFilter("([PeriodId] IS NOT NULL)")`.
+- An unnamed index on exactly the foreign key's properties is still the foreign key's index, whatever its filter, since the model can't hold a second unnamed index on the same properties.
+- A named index on exactly the foreign key's properties is treated like any other index with a filter: the foreign key gets its own index as well, unless the filter only excludes the rows where the foreign key's columns are null. On SQL Server, that includes the index that `dotnet ef dbcontext scaffold` generates for an optional one-to-one relationship, such as `HasIndex(i => i.PeriodId, "IX_Invoices_PeriodId").IsUnique().HasFilter("([PeriodId] IS NOT NULL)")`, which isn't duplicated.
 - A filter that EF sets by convention still lets the index cover the foreign key if every nullable column it excludes is one of the foreign key's columns, since a lookup on the foreign key never needs rows with nulls in them. Existing models whose only filters are the ones SQL Server adds, on indexes that start with the foreign key and don't have other nullable columns, are unchanged. The filter is recognized by its value, so it is also recognized when it has the parentheses that SQL Server returns for the filter of an existing index and that `dotnet ef dbcontext scaffold` generates, such as `([PeriodId] IS NOT NULL)`.
 - Table-specific filters, which come from the root of a table-sharing hierarchy rather than from the index itself, aren't taken into account.
 
