@@ -68,13 +68,20 @@ Starting with EF Core 12, model validation throws an <xref:System.InvalidOperati
 
 An accessor is visible if it is `public`, `protected`, or `protected internal`, or if the assembly that declares it has `[assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]`. A `private` accessor is never visible.
 
-Members declared on abstract entity types are not validated, so the same problem can still occur silently there.
+Members declared on abstract entity types are not validated, so the same problem can still occur silently there ([#39906](https://github.com/dotnet/efcore/issues/39906)).
 
 The exception is not thrown:
 
 - For a navigation on which lazy-loading is disabled with `EnableLazyLoading(false)`.
 - For lazy-loading proxies when `IgnoreNonVirtualNavigations` is specified. The navigation is then not proxied and is not lazy-loaded, as before.
 - For lazy-loading proxies when only the setter is not visible. Only the getter needs to be overridden, and lazy-loading proxies do not intercept properties.
+- For the setters of an entity type that implements both `INotifyPropertyChanged` and `INotifyPropertyChanging` itself. No notification interceptors are added to its proxies, so its setters aren't overridden. An entity type that implements only one of them is validated.
+- For the setters of a keyless entity type, since its entities aren't tracked.
+- For the setter of a property that is never saved, because it is store-generated on both insert and update, such as a computed column or a row version.
+
+The exception is thrown in these cases too, although the setter is probably not called by your code once the entity is tracked, because EF Core can't tell that: key properties, and collection navigations that are initialized and never reassigned, such as `public virtual ICollection<Post> Posts { get; internal set; } = new List<Post>();`. Use one of the mitigations below.
+
+The model is also validated when it is built at design time, so `dotnet ef migrations add` and `dotnet ef dbcontext optimize` fail with the same exception. An application that uses a compiled model that was generated before updating doesn't validate its members, and so keeps the previous behavior until the model is regenerated.
 
 #### Why
 
@@ -86,6 +93,7 @@ Use one of the following:
 
 - Make the accessor `public`, `protected` or `protected internal`.
 - Add `[assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]` to the assembly that declares the member. This is the assembly that declares the accessor, which is not the one that declares the entity type when the member is inherited from a base type in another assembly. If the assembly is strong-named, the attribute must also specify the public key of the proxy assembly; see the Castle DynamicProxy documentation.
+- Implement `INotifyPropertyChanged` and `INotifyPropertyChanging` on the entity type, if it is used with change-tracking proxies. This stops the proxy from needing to override the setters.
 - If a navigation was never meant to be lazy-loaded, disable lazy-loading for it, or call `IgnoreNonVirtualNavigations`:
 
 ```csharp
@@ -96,4 +104,4 @@ optionsBuilder.UseLazyLoadingProxies(b => b.IgnoreNonVirtualNavigations());
 modelBuilder.Entity<Pool>().Navigation(e => e.Profile).EnableLazyLoading(false);
 ```
 
-Change-tracking proxies have no equivalent opt-out, so for these the accessors of navigations and mapped properties must be made visible.
+Change-tracking proxies have no per-member opt-out, so otherwise the accessors of navigations and mapped properties must be made visible.
