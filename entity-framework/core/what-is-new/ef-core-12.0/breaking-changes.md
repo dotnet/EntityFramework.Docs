@@ -51,8 +51,15 @@ On relational database providers, an owned collection navigation mapped to JSON 
 - Changing the collection from `null` to a collection, or from a collection to `null`, is detected by change tracking and saved, and `null` is written as JSON `NULL`.
 - `Update()`, `Attach()` followed by setting the state to `Modified`, and other ways of marking all properties as modified also write the collection. A disconnected entity whose collection wasn't populated, and so is `null`, now overwrites the stored JSON with `NULL`, like any other nullable property.
 - `CollectionEntry.IsModified` reports a change between `null` and a collection. Setting it to `false` restores the original collection.
+- In queries, a comparison of the collection to `null`, such as `e.Posts == null`, now checks the collection itself. It used to be rewritten to compare the owner entity with `null`, which logged `PossibleUnintendedCollectionNavigationNullComparisonWarning` and, since the owner is never `null` when the collection is queried through it, didn't find the entities whose collection is `null`. Now it is translated to a check that the JSON column, or the value inside it, is `NULL`, and the warning isn't logged for these collections.
 
 Collections that aren't annotated as nullable, collections whose property has no setter or backing field, and providers other than relational ones behave as before.
+
+Provider and tooling authors are also affected by these API changes:
+
+- `IUpdateEntry.IsModified(INavigation)` is a new member, with a default implementation that returns `false`.
+- `RuntimeEntityType.AddNavigation`, which compiled models call, has a new trailing optional `nullable` parameter. Code compiled against the old signature must be recompiled, and overrides of it must be updated.
+- `IsRequired` on a collection navigation that isn't owned still fails, but during model validation instead of when it's called.
 
 #### Why
 
@@ -61,6 +68,7 @@ A `null` collection and an empty one have different meanings in many models, and
 #### Mitigations
 
 - Check for `null` where code reads a nullable-annotated JSON collection that previously was never `null`. The property type already says that it can be `null`, so the compiler warns about unchecked uses.
+- Queries that compare a nullable collection to `null` now find the entities whose collection is `null`. If a query relied on that comparison never matching, change or remove it.
 - When updating disconnected entities, populate the collection, or don't mark it as modified, if `null` shouldn't overwrite the stored JSON.
 - If you don't want a `null` collection to be distinguished from an empty one, remove the nullable annotation from the property, or configure the navigation as required, either with the fluent API or with `[Required]` on the property:
 
