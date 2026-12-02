@@ -223,8 +223,6 @@ PS C:\dotnet\efdocs\samples\core\Miscellaneous\CompiledModels>
 * For more information see [`dotnet ef dbcontext optimize`](xref:core/cli/dotnet#dotnet-ef-dbcontext-optimize).
 * If you're more comfortable working inside Visual Studio, you can also use [Optimize-DbContext](xref:core/cli/powershell#optimize-dbcontext)
 
-Starting with EF Core 7.0, compiled models support lazy-loading and change-tracking proxies; EF Core 6.0 does not support proxies with compiled models. Configure the proxy options both at runtime and when generating the model; see [Design-time DbContext Creation](xref:core/cli/dbcontext-creation).
-
 The output from running this command includes a piece of code to copy-and-paste into your `DbContext` configuration to cause EF Core to use the compiled model. For example:
 
 ```csharp
