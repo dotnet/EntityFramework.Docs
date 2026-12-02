@@ -161,6 +161,7 @@ var billingAddresses = await context.Orders
 ```
 
 If the owned entity should be tracked so it can be updated later, project the owner as well. Projecting individual properties of an owned entity instead of the owned entity itself doesn't require `AsNoTracking`, because no entity is tracked in that case.
+
 ## Limitations
 
 Some of these limitations are fundamental to how owned entity types work, but some others are restrictions that we may be able to remove in future releases:
