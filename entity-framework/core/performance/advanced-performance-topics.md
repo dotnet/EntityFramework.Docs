@@ -223,6 +223,8 @@ PS C:\dotnet\efdocs\samples\core\Miscellaneous\CompiledModels>
 * For more information see [`dotnet ef dbcontext optimize`](xref:core/cli/dotnet#dotnet-ef-dbcontext-optimize).
 * If you're more comfortable working inside Visual Studio, you can also use [Optimize-DbContext](xref:core/cli/powershell#optimize-dbcontext)
 
+Starting with EF Core 7.0, compiled models support lazy-loading and change-tracking proxies; EF Core 6.0 does not support proxies with compiled models. Configure the proxy options both at runtime and when generating the model; see [Design-time DbContext Creation](xref:core/cli/dbcontext-creation).
+
 The output from running this command includes a piece of code to copy-and-paste into your `DbContext` configuration to cause EF Core to use the compiled model. For example:
 
 ```csharp
@@ -298,7 +300,6 @@ public static class RuntimeModelCache
 Compiled models have some limitations:
 
 * [Global query filters are not supported](https://github.com/dotnet/efcore/issues/24897).
-* [Lazy loading and change-tracking proxies are not supported](https://github.com/dotnet/efcore/issues/24902).
 * Value converters that reference private methods are not supported. Make referenced methods public or internal instead.
 * [The model must be manually synchronized by regenerating it any time the model definition or configuration change](https://github.com/dotnet/efcore/issues/24894).
 * Custom IModelCacheKeyFactory implementations are not supported. However, you can compile multiple models and load the appropriate one as needed.
