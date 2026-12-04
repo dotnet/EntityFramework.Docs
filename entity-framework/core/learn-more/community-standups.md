@@ -14,6 +14,7 @@ The .NET Data Community Standups are live-streamed monthly (roughly) on Thursday
 
 | Date         | Area                  | Title                                                                                    |
 |--------------|-----------------------|------------------------------------------------------------------------------------------|
+| Dec 3, 2026  | EF Core               | [EF 11 release celebration 🎉](#Dec03_2026)                                              |
 | Oct 22, 2026 | T-SQL                 | [Teach your AI agent database design with T-SQL static code analysis](#Oct22_2026)       |
 | Sep 24, 2026 | EF Core               | [You won't believe what Chris is doing with EF interceptors 🤯](#Sep24_2026)             |
 | Aug 28, 2026 | EF Core               | [How to start contributing to Entity Framework Core](#Aug28_2026)                        |
@@ -116,6 +117,18 @@ The .NET Data Community Standups are live-streamed monthly (roughly) on Thursday
 | May 6, 2020  | Welcome!              | [Introducing the EF Core Community Standup](#one)                                        |
 
 ## 2026
+
+<a name="Dec03_2026"></a>
+
+### Dec 3: [EF 11 release celebration 🎉](https://www.youtube.com/live/6rZ3r7f2Gf4?si=aYcYshXUlmFtF-_S)
+
+Join the EF team to celebrate EF 11 release, ask questions and get juicy behind the scenes stories. 😉
+
+Featuring:
+
+- [Andriy Svyryd](https://github.com/AndriySvyryd) (Special guest)
+- [Shay Rojansky](https://www.roji.org/) (Special guest)
+- [Jiri Cincura](https://www.tabsoverspaces.com/) (Host)
 
 <a name="Oct22_2026"></a>
 
