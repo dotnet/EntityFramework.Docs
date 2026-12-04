@@ -61,7 +61,7 @@ Starting with EF Core 10, JSON IDs generated from a single key value without a d
 { "id": "authprovider1|8249e1402dfc" }
 ```
 
-Escaping is unchanged for IDs composed of multiple values, including those containing a discriminator.
+Escaping is unchanged for IDs composed of multiple values, including those containing a discriminator. This escaping is also removed for composite IDs in EF Core 11; see the [EF Core 11 breaking change](xref:core/what-is-new/ef-core-11.0/breaking-changes#cosmos-no-id-escape).
 
 Existing documents with escaped IDs are not updated automatically. Point reads, including queries optimized to point reads, now use the unescaped ID and therefore don't find these documents. An existence check followed by an insert can consequently create a second document for the same logical key. Values containing characters that Cosmos DB does not allow in IDs can now be rejected instead of being escaped.
 
@@ -71,7 +71,7 @@ Escaping separators is unnecessary when an ID contains only one value. This chan
 
 #### Mitigations
 
-Before upgrading, check whether existing documents have escaped single-value IDs. If so, migrate them to the new ID format, for example using the Azure Cosmos DB SDK. Cosmos DB does not support changing an existing document's `id` in place, so create a document with the new ID and then delete the old document. Preserve partition key values and other application data, and handle any conflicts with documents already using the new ID. If key values contain characters that Cosmos DB does not allow in IDs, use a valid encoding and configure the model accordingly rather than simply removing the escaping.
+Before upgrading, check whether existing documents have escaped single-value IDs. If so, migrate them to the new ID format, for example using the Azure Cosmos DB SDK. Cosmos DB does not support changing an existing document's `id` in place, so create a document with the new ID and then delete the old document. If the container's partition key path is `/id`, use the old, escaped ID as the partition key when deleting the old document and the new, unescaped ID when creating the new document. Otherwise, preserve the existing partition key value and other application data, and handle any conflicts with documents already using the new ID. If key values contain characters that Cosmos DB does not allow in IDs, use a valid encoding and configure the model accordingly rather than simply removing the escaping.
 
 EF Core 10 has no built-in compatibility switch or model-builder option to restore only the previous single-value escaping. Adding a discriminator to the ID changes its format and does not restore existing IDs without a discriminator. Replacing the internal JSON ID generation services to retain the old escaping is possible, but relies on internal APIs that can change between releases.
 
