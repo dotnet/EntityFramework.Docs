@@ -22,6 +22,7 @@ This page documents API and behavior changes that have the potential to break ex
 
 | **Breaking change**                                                                                             | **Impact** |
 |:--------------------------------------------------------------------------------------------------------------- | -----------|
+| [Cosmos: Single-value JSON IDs are no longer escaped](#cosmos-id-escaping)                                       | Medium     |
 | [EF tools now require framework to be specified for multi-targeted projects](#ef-tools-multi-targeting)         | Medium     |
 | [SQL Server: Microsoft.Data.SqlClient adds a broker dependency](#sqlclient-broker-dependency)                   | Low        |
 | [Application Name is now injected into the connection string](#sqlserver-application-name)                      | Low        |
@@ -35,6 +36,44 @@ This page documents API and behavior changes that have the potential to break ex
 | [SQL parameter names are now simplified](#simplified-parameter-names)                                           | Low        |
 
 ## Medium-impact changes
+
+<a name="cosmos-id-escaping"></a>
+
+### Cosmos: Single-value JSON IDs are no longer escaped
+
+[Tracking Issue #35224](https://github.com/dotnet/efcore/issues/35224)
+
+#### Old behavior
+
+Previously, the Azure Cosmos DB provider escaped special characters when generating JSON `id` values, even when the ID contained only a single key value with no discriminator. The characters `|`, `/`, `\`, `?`, and `#` were escaped as `^|`, `^2F`, `^5C`, `^3F`, and `^23`, respectively.
+
+For example, a key value of `authprovider1|8249e1402dfc` produced the generated JSON ID:
+
+```json
+{ "id": "authprovider1^|8249e1402dfc" }
+```
+
+#### New behavior
+
+Starting with EF Core 10, JSON IDs generated from a single key value without a discriminator are no longer escaped:
+
+```json
+{ "id": "authprovider1|8249e1402dfc" }
+```
+
+Escaping is unchanged for IDs composed of multiple values, including those containing a discriminator. In EF Core 11, escaping of the illegal characters `/`, `\`, `?`, and `#` is also removed for composite IDs, while `|` characters in key values remain escaped as the value separator; see the [EF Core 11 breaking change](xref:core/what-is-new/ef-core-11.0/breaking-changes#cosmos-no-id-escape).
+
+Existing documents with escaped IDs are not updated automatically. Point reads, including queries optimized to point reads, now use the unescaped ID and therefore don't find these documents. An existence check followed by an insert can consequently create a second document for the same logical key. Values containing characters that Cosmos DB does not allow in IDs can now be rejected instead of being escaped.
+
+#### Why
+
+Escaping separators is unnecessary when an ID contains only one value. This change keeps single-value IDs consistent with the key value mapped directly to the JSON `id` property and fixes point reads for documents stored with unescaped IDs.
+
+#### Mitigations
+
+Before upgrading, check whether existing documents have escaped single-value IDs. If so, migrate them to the new ID format, for example using the Azure Cosmos DB SDK. Cosmos DB does not support changing an existing document's `id` in place, so create a document with the new ID and then delete the old document. If the container's partition key path is `/id`, use the old, escaped ID as the partition key when deleting the old document and the new, unescaped ID when creating the new document. Otherwise, preserve the existing partition key value and other application data, and handle any conflicts with documents already using the new ID. If key values contain characters that Cosmos DB does not allow in IDs, use a valid encoding and configure the model accordingly rather than simply removing the escaping.
+
+EF Core 10 has no built-in compatibility switch or model-builder option to restore only the previous single-value escaping. Adding a discriminator to the ID changes its format and does not restore existing IDs without a discriminator. Replacing the internal JSON ID generation services to retain the old escaping is possible, but relies on internal APIs that can change between releases.
 
 <a name="ef-tools-multi-targeting"></a>
 
