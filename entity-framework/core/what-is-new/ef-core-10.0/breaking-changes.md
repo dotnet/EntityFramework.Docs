@@ -61,7 +61,7 @@ Starting with EF Core 10, JSON IDs generated from a single key value without a d
 { "id": "authprovider1|8249e1402dfc" }
 ```
 
-Escaping is unchanged for IDs composed of multiple values, including those containing a discriminator. In EF Core 11, escaping of the illegal characters `/`, `\\`, `?`, and `#` is also removed for composite IDs, while `|` characters in key values remain escaped as the value separator; see the [EF Core 11 breaking change](xref:core/what-is-new/ef-core-11.0/breaking-changes#cosmos-no-id-escape).
+Escaping is unchanged for IDs composed of multiple values, including those containing a discriminator. In EF Core 11, escaping of the illegal characters `/`, `\`, `?`, and `#` is also removed for composite IDs, while `|` characters in key values remain escaped as the value separator; see the [EF Core 11 breaking change](xref:core/what-is-new/ef-core-11.0/breaking-changes#cosmos-no-id-escape).
 
 Existing documents with escaped IDs are not updated automatically. Point reads, including queries optimized to point reads, now use the unescaped ID and therefore don't find these documents. An existence check followed by an insert can consequently create a second document for the same logical key. Values containing characters that Cosmos DB does not allow in IDs can now be rejected instead of being escaped.
 
