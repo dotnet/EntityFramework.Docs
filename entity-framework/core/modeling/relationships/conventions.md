@@ -136,7 +136,7 @@ A single, one-to-many relationship between `Blog` and `Post` is discovered by pa
 -->
 [!code-csharp[OneToManySingleRelationship](../../../../samples/core/Modeling/Relationships/RelationshipConventions.cs?name=OneToManySingleRelationship)]
 
-A single, one-to-one relationship is discovered between `Blog` and `Author` is discovered by pairing the `Blog.Author` and `Author.Blog` navigations:
+A single, one-to-one relationship between `Blog` and `Author` is discovered by pairing the `Blog.Author` and `Author.Blog` navigations:
 
 <!--
         public class Blog
@@ -154,7 +154,7 @@ A single, one-to-one relationship is discovered between `Blog` and `Author` is d
 -->
 [!code-csharp[OneToOneSingleRelationship](../../../../samples/core/Modeling/Relationships/RelationshipConventions.cs?name=OneToOneSingleRelationship)]
 
-A single, many-to-many relationship is discovered between `Post` and `Tag` is discovered by pairing the `Post.Tags` and `Tag.Posts` navigations:
+A single, many-to-many relationship between `Post` and `Tag` is discovered by pairing the `Post.Tags` and `Tag.Posts` navigations:
 
 <!--
         public class Post
