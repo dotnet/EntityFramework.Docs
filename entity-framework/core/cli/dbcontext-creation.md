@@ -2,7 +2,7 @@
 title: Design-time DbContext Creation - EF Core
 description: Strategies for creating a design-time DbContext with Entity Framework Core
 author: SamMonoRT
-ms.date: 08/05/2026
+ms.date: 12/09/2026
 uid: core/cli/dbcontext-creation
 ---
 # Design-time DbContext Creation
@@ -15,12 +15,18 @@ There are various ways the tools try to create the `DbContext`. If an [`IDesignT
 
 If your startup project uses the [ASP.NET Core Web Host][3] or [.NET Core Generic Host][4], the tools try to obtain the DbContext object from the application's service provider.
 
-The tools first try to obtain the service provider by invoking `Program.CreateHostBuilder()`, calling `Build()`, then accessing the `Services` property.
+The tools try the following entry points in order to obtain the service provider:
+
+1. `Program.BuildWebHost`
+1. `Program.CreateWebHostBuilder`
+1. `Program.CreateHostBuilder`
+
+If none of those methods exists, the tools start the application's entry point and subscribe to the `Microsoft.Extensions.Hosting` diagnostic source. When the host is built, they capture it from the `HostBuilt` event, read its `Services` property, and stop the application before it starts. This is how the tools obtain the service provider for apps that use minimal hosting, such as apps created with `WebApplication.CreateBuilder(args)` and top-level statements, where there's no `CreateHostBuilder` method to call. The application's startup code runs at design time up to the point where the host is built.
 
 [!code-csharp[Main](../../../samples/core/Miscellaneous/CommandLine/ApplicationService.cs#ApplicationService)]
 
 > [!NOTE]
-> When you create a new ASP.NET Core application, this hook is included by default.
+> When you create a new ASP.NET Core application that uses the `Startup` pattern, this hook is included by default.
 
 The `DbContext` itself and any dependencies in its constructor need to be registered as services in the application's service provider. This can be easily achieved by having [a constructor on the `DbContext` that takes an instance of `DbContextOptions<TContext>` as an argument][5] and using the [`AddDbContext<TContext>` method][6].
 
