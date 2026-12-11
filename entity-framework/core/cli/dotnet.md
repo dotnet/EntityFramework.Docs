@@ -2,13 +2,13 @@
 title: EF Core tools reference (.NET CLI) - EF Core
 description: Reference guide for the Entity Framework Core .NET CLI tools
 author: SamMonoRT
-ms.date: 04/22/2026
+ms.date: 12/10/2026
 uid: core/cli/dotnet
 ---
 
 # Entity Framework Core tools reference - .NET CLI
 
-The command-line interface (CLI) tools for Entity Framework Core perform design-time development tasks. For example, they create [migrations](/aspnet/core/data/ef-mvc/migrations), apply migrations, and generate code for a model based on an existing database. The commands are an extension to the cross-platform [dotnet](/dotnet/core/tools) command, which is part of the [.NET SDK](https://www.microsoft.com/net/core). These tools work with .NET projects.
+The command-line interface (CLI) tools for Entity Framework Core perform design-time development tasks. For example, they create [migrations](/aspnet/core/data/ef-mvc/migrations), apply migrations, and generate code for a model based on an existing database. The commands are an extension to the cross-platform [dotnet](/dotnet/core/tools) command, which is part of the [.NET SDK](https://www.microsoft.com/net/core). These tools work with .NET SDK projects and, starting with EF Core 11, [file-based apps](#file-based-apps).
 
 When using Visual Studio, consider using the [Package Manager Console tools](xref:core/cli/powershell) instead of the CLI tools. Package Manager Console tools automatically:
 
@@ -85,6 +85,29 @@ The startup project and target project are often the same project. A typical sce
 
 It's also possible to [put migrations code in a class library separate from the EF Core context](xref:core/managing-schemas/migrations/projects).
 
+### File-based apps
+
+Starting with EF Core 11, `dotnet ef` can target a [C# file-based app](/dotnet/core/sdk/file-based-apps) without a `.csproj` file. Use `--file` to specify the target app's `.cs` file and `--startup-file` to specify the app to build and run at design time. These options are aliases for `--project` and `--startup-project`, respectively. Specify only one option from each pair.
+
+Reference `Microsoft.EntityFrameworkCore.Design` in the startup app with a [`#:package` directive](/dotnet/core/sdk/file-based-apps#package), along with the provider package the app uses. Restore each app's packages before running `dotnet ef` for the first time.
+
+For example, from a directory that doesn't contain a project file, use `Blog.cs` as both the target and the startup app:
+
+```dotnetcli
+dotnet restore Blog.cs
+dotnet ef migrations add CreateBlog --file Blog.cs
+```
+
+To scaffold an existing SQLite database into a separate file-based library, reference the library from the startup app. In this example, add [`#:ref BlogModel.cs`](/dotnet/core/sdk/file-based-apps#ref) to `Blog.cs` and `#:property OutputType=Library` to `BlogModel.cs`. Then specify both files:
+
+```dotnetcli
+dotnet restore BlogModel.cs
+dotnet restore Blog.cs
+dotnet ef dbcontext scaffold "Data Source=blog.db" Microsoft.EntityFrameworkCore.Sqlite --file BlogModel.cs --startup-file Blog.cs --output-dir Models
+```
+
+The tools generate separate `.cs` files relative to the target app's directory. To compile those files with the app, add a [`#:include` directive](/dotnet/core/sdk/file-based-apps#include) to the target app, such as `#:include Migrations/**/*.cs` for migrations in the default directory or `#:include Models/**/*.cs` for the scaffolded code in this example.
+
 ### Other target frameworks
 
 The CLI tools must execute application code using a .NET runtime. Don't use a platform-specific application, such as .NET MAUI, WinUI, Blazor WebAssembly, or Azure Functions, as the startup project for the tools. Instead, put migrations in a normal cross-platform .NET project with an [`IDesignTimeDbContextFactory<TContext>`](xref:core/cli/dbcontext-creation#from-a-design-time-factory), and use that project as both the target and startup project. See [Using a Separate Migrations Project](xref:core/managing-schemas/migrations/projects#platform-specific-applications).
@@ -112,7 +135,9 @@ dotnet ef database update -- --environment Production
 | <nobr>`--json`</nobr>                          |                   | Show JSON output.                                                                                                                                                                                                                                             |
 | <nobr>`--context <DBCONTEXT>`</nobr>           | <nobr>`-c`</nobr> | The `DbContext` class to use. Class name only or fully qualified with namespaces.  If this option is omitted, EF Core will find the context class. If there are multiple context classes, this option is required.                                            |
 | <nobr>`--project <PROJECT>`</nobr>             | `-p`              | Relative path to the project folder of the target project.  Default value is the current folder.                                                                                                                                                              |
+| <nobr>`--file <FILE>`</nobr>                   |                   | Path to the target file-based app's `.cs` file. Alias for `--project`. Added in EF Core 11. |
 | <nobr>`--startup-project <PROJECT>`</nobr>     | `-s`              | Relative path to the project folder of the startup project. Default value is the current folder.                                                                                                                                                              |
+| <nobr>`--startup-file <FILE>`</nobr>           |                   | Path to the startup file-based app's `.cs` file. Alias for `--startup-project`. Added in EF Core 11. |
 | <nobr>`--framework <FRAMEWORK>`</nobr>         |                   | The [Target Framework Moniker](/dotnet/standard/frameworks#supported-target-framework-versions) for the [target framework](/dotnet/standard/frameworks).  Use when the project file specifies multiple target frameworks, and you want to select one of them. |
 | <nobr>`--configuration <CONFIGURATION>`</nobr> |                   | The build configuration, for example: `Debug` or `Release`.                                                                                                                                                                                                   |
 | <nobr>`--runtime <IDENTIFIER>`</nobr>          |                   | The identifier of the target runtime to restore packages for. For a list of Runtime Identifiers (RIDs), see the [RID catalog](/dotnet/core/rid-catalog).                                                                                                      |
@@ -154,7 +179,7 @@ Options:
 |:------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------|
 | <nobr>`--connection <CONNECTION>`</nobr>  | The connection string to the database. Defaults to the one specified in `AddDbContext` or `OnConfiguring`. |
 | <nobr>`--add`</nobr>                      | Creates a new migration and applies it to the database in a single step. Uses Roslyn to compile the migration at runtime. When specified, the `<MIGRATION>` argument is required and provides the name for the new migration. Added in EF Core 11. |
-| <nobr>`--output-dir <PATH>`</nobr>        | The directory to put migration files in. Paths are relative to the target project directory. Requires `--add`. Added in EF Core 11. |
+| <nobr>`--output-dir <PATH>`</nobr>        | The directory to put migration files in. Paths are relative to the target project or file-based app directory. Requires `--add`. Added in EF Core 11. |
 | <nobr>`--namespace <NAMESPACE>`</nobr>    | The namespace to use for the generated migration classes. Requires `--add`. Added in EF Core 11. |
 
 The [common options](#common-options) are listed above.
@@ -200,7 +225,7 @@ Options:
 
 | Option                                               | Short | Description                                                                                                                                                                    |
 |:-----------------------------------------------------|:------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| <nobr>`--output-dir <PATH>`</nobr>       | `-o`              | The directory to put files in. Paths are relative to the project directory.                                                                                       |
+| <nobr>`--output-dir <PATH>`</nobr>       | `-o`              | The directory to put files in. Paths are relative to the target project or file-based app directory. |
 | <nobr>`--namespace <NAMESPACE>`</nobr>   | `-n`              | The namespace to use for all generated classes. Defaults to generated from the root namespace and the output directory plus `CompiledModels`.                                  |
 | <nobr>`--suffix <SUFFIX>`</nobr>         |                   | The suffix to attach to the name of all the generated files. E.g. `.g` could be used to indicate that these files contain generated code                                            |
 | <nobr>`--no-scaffold`</nobr>             |                   | Don't generate a compiled model. This is used when the compiled model has already been generated.                                                                       |
@@ -241,10 +266,10 @@ Options:
 |:-----------------------------------------------|:------------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | <nobr>`--data-annotations`</nobr>              | <nobr>`-d`</nobr> | Use attributes to configure the model (where possible). If this option is omitted, only the fluent API is used.                                                                                                                                                                                                                         |
 | <nobr>`--context <NAME>`</nobr>                | `-c`              | The name of the `DbContext` class to generate.                                                                                                                                                                                                                                                                                          |
-| <nobr>`--context-dir <PATH>`</nobr>            |                   | The directory to put the `DbContext` class file in. Paths are relative to the project directory. Namespaces are derived from the folder names.                                                                                                                                                                                          |
+| <nobr>`--context-dir <PATH>`</nobr>            |                   | The directory to put the `DbContext` class file in. Paths are relative to the target project or file-based app directory. Namespaces are derived from the folder names. |
 | <nobr>`--context-namespace <NAMESPACE>`</nobr> |                   | The namespace to use for the generated `DbContext` class. Note: overrides `--namespace`.                                                                                                                                                                                                                                                |
 | <nobr>`--force`</nobr>                         | `-f`              | Overwrite existing files.                                                                                                                                                                                                                                                                                                               |
-| <nobr>`--output-dir <PATH>`</nobr>             | `-o`              | The directory to put entity class files in. Paths are relative to the project directory.                                                                                                                                                                                                                                                |
+| <nobr>`--output-dir <PATH>`</nobr>             | `-o`              | The directory to put entity class files in. Paths are relative to the target project or file-based app directory. |
 | <nobr>`--namespace <NAMESPACE>`</nobr>         | `-n`              | The namespace to use for all generated classes. Defaults to generated from the root namespace and the output directory.                                                                                                                                                                                                                 |
 | <nobr>`--schema <SCHEMA_NAME>...`</nobr>       |                   | The schemas of tables and views to generate entity types for. To specify multiple schemas, repeat `--schema` for each one. If this option is omitted, all schemas are included. If this option is used, then all tables and views in the schemas will be included in the model, even if they are not explicitly included using --table. |
 | <nobr>`--table <TABLE_NAME>...`</nobr>         | `-t`              | The tables and views to generate entity types for. To specify multiple tables, repeat `-t` or `--table` for each one. Tables or views in a specific schema can be included using the 'schema.table' or 'schema.view' format. If this option is omitted, all tables and views are included.                                              |
@@ -305,7 +330,7 @@ Options:
 
 | Option                                 | Short             | Description                                                                                                            |
 |:---------------------------------------|:------------------|:-----------------------------------------------------------------------------------------------------------------------|
-| <nobr>`--output-dir <PATH>`</nobr>     | <nobr>`-o`</nobr> | The directory use to output the files. Paths are relative to the target project directory. Defaults to "Migrations".   |
+| <nobr>`--output-dir <PATH>`</nobr>     | <nobr>`-o`</nobr> | The directory to put migration files in. Paths are relative to the target project or file-based app directory. Defaults to "Migrations". |
 | <nobr>`--namespace <NAMESPACE>`</nobr> | `-n`              | The namespace to use for the generated classes. Defaults to generated from the output directory.  |
 
 The [common options](#common-options) are listed above.
@@ -440,8 +465,8 @@ The configuration file is a JSON object with the following optional properties:
 
 | Property         | Type    | Description                                                                                                                                 |
 |:-----------------|:--------|:--------------------------------------------------------------------------------------------------------------------------------------------|
-| `project`        | string  | Relative or absolute path to the target project folder. Relative paths are resolved relative to the parent of the `.config` directory containing the file. |
-| `startupProject` | string  | Relative or absolute path to the startup project folder. Relative paths are resolved relative to the parent of the `.config` directory containing the file. |
+| `project`        | string  | Relative or absolute path to the target project folder or file-based app's `.cs` file. Relative paths are resolved relative to the parent of the `.config` directory containing the file. |
+| `startupProject` | string  | Relative or absolute path to the startup project folder or file-based app's `.cs` file. Relative paths are resolved relative to the parent of the `.config` directory containing the file. |
 | `framework`      | string  | The [Target Framework Moniker](/dotnet/standard/frameworks#supported-target-framework-versions) for the target framework.                    |
 | `configuration`  | string  | The build configuration, for example: `Debug` or `Release`.                                                                                 |
 | `context`        | string  | The `DbContext` class to use. Class name only or fully qualified with namespaces.                                                           |

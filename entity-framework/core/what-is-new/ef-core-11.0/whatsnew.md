@@ -2,13 +2,13 @@
 title: What's New in EF Core 11
 description: Overview of new features in EF Core 11
 author: SamMonoRT
-ms.date: 08/03/2026
+ms.date: 12/10/2026
 uid: core/what-is-new/ef-core-11.0/whatsnew
 ---
 
 # What's New in EF Core 11
 
-EF Core 11.0 (EF11) is the next release after EF Core 10.0 and is currently in development.
+EF Core 11.0 (EF11) was released in November 2026.
 
 > [!TIP]
 > You can run and debug into the samples by [downloading the sample code from GitHub](https://github.com/dotnet/EntityFramework.Docs). Each section below links to the source code specific to that section.
@@ -911,6 +911,18 @@ Remove-Migration -Connection "Server=prod;Database=MyDb;..."
 Remove-Migration -Offline
 Drop-Database -Connection "Server=test;Database=MyDb;..." -Force
 ```
+
+<a name="dotnet-ef-file-based-apps"></a>
+
+### File-based app support in dotnet ef
+
+Starting with EF Core 11, `dotnet ef` supports migrations and scaffolding for C# file-based apps. Use `--file` to target the app's `.cs` file instead of a project, and `--startup-file` if a different file-based app should run at design time.
+
+```dotnetcli
+dotnet ef migrations add CreateBlog --file Blog.cs
+```
+
+For more information, see [File-based apps in the EF Core CLI reference](xref:core/cli/dotnet#file-based-apps).
 
 <a name="dotnet-ef-config-file"></a>
 
