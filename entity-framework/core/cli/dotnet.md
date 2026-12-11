@@ -98,7 +98,15 @@ dotnet restore Blog.cs
 dotnet ef migrations add CreateBlog --file Blog.cs
 ```
 
-To scaffold an existing SQLite database into a separate file-based library, reference the library from the startup app. In this example, add [`#:ref BlogModel.cs`](/dotnet/core/sdk/file-based-apps#ref) to `Blog.cs` and `#:property OutputType=Library` to `BlogModel.cs`. Then specify both files:
+To scaffold an existing SQLite database into a separate file-based library, reference the library from the startup app. In this example, add [`#:ref BlogModel.cs`](/dotnet/core/sdk/file-based-apps#ref) to `Blog.cs`, and add `#:property OutputType=Library` and a SQLite provider package reference to `BlogModel.cs`:
+
+```csharp
+// BlogModel.cs
+#:package Microsoft.EntityFrameworkCore.Sqlite@11.0.0
+#:property OutputType=Library
+```
+
+`#:ref` builds `BlogModel.cs` separately, so its package references aren't inherited from `Blog.cs`. Use the same SQLite provider version in both files. Then specify both files:
 
 ```dotnetcli
 dotnet restore BlogModel.cs
