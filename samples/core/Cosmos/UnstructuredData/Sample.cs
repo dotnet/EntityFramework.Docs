@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Cosmos.ModelBuilding;
 using Microsoft.Azure.Cosmos;
@@ -16,7 +17,6 @@ public static class Sample
         Console.WriteLine("Unstructured data:");
         Console.WriteLine();
 
-        #region Unmapped
         using (var context = new OrderContext())
         {
             await context.Database.EnsureDeletedAsync();
@@ -32,6 +32,40 @@ public static class Sample
             await context.SaveChangesAsync();
         }
 
+        #region CosmosClient
+        using (var context = new OrderContext())
+        {
+            var cosmosClient = context.Database.GetCosmosClient();
+            var database = cosmosClient.GetDatabase("OrdersDB");
+            var container = database.GetContainer("Orders");
+
+            var resultSet = container.GetItemQueryIterator<JsonObject>(new QueryDefinition("select * from o"));
+            var order = (await resultSet.ReadNextAsync()).First();
+
+            Console.WriteLine($"First order JSON: {order}");
+
+            order.Remove("TrackingNumber");
+
+            await container.ReplaceItemAsync(order, order["id"].GetValue<string>());
+        }
+        #endregion
+
+        #region MissingProperties
+        using (var context = new OrderContext())
+        {
+            var orders = await context.Orders.ToListAsync();
+            var sortedOrders = await context.Orders.OrderBy(o => o.TrackingNumber).ToListAsync();
+
+            Console.WriteLine($"Number of orders: {orders.Count}");
+            Console.WriteLine($"Number of sorted orders: {sortedOrders.Count}");
+        }
+        #endregion
+    }
+
+    // The __jObject shadow property isn't available in EF Core 11 and later.
+    private static async Task AccessUnmappedProperty()
+    {
+        #region Unmapped
         using (var context = new OrderContext())
         {
             var order = await context.Orders.FirstAsync();
@@ -52,35 +86,6 @@ public static class Sample
             var jsonProperty = orderEntry.Property<JObject>("__jObject");
 
             Console.WriteLine($"First order will be billed to: {jsonProperty.CurrentValue["BillingAddress"]}");
-        }
-        #endregion
-
-        #region CosmosClient
-        using (var context = new OrderContext())
-        {
-            var cosmosClient = context.Database.GetCosmosClient();
-            var database = cosmosClient.GetDatabase("OrdersDB");
-            var container = database.GetContainer("Orders");
-
-            var resultSet = container.GetItemQueryIterator<JObject>(new QueryDefinition("select * from o"));
-            var order = (await resultSet.ReadNextAsync()).First();
-
-            Console.WriteLine($"First order JSON: {order}");
-
-            order.Remove("TrackingNumber");
-
-            await container.ReplaceItemAsync(order, order["id"].ToString());
-        }
-        #endregion
-
-        #region MissingProperties
-        using (var context = new OrderContext())
-        {
-            var orders = await context.Orders.ToListAsync();
-            var sortedOrders = await context.Orders.OrderBy(o => o.TrackingNumber).ToListAsync();
-
-            Console.WriteLine($"Number of orders: {orders.Count}");
-            Console.WriteLine($"Number of sorted orders: {sortedOrders.Count}");
         }
         #endregion
     }

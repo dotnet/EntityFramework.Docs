@@ -20,7 +20,7 @@ Azure Cosmos DB provides limited support for atomic transactions; this is a comm
 
 Starting with EF 11, the EF Core Azure Cosmos DB provider leverages transactional batches by default whenever possible, providing a best-effort approximation of atomicity (and optimal performance) when saving changes. The batching behavior can be controlled by the <xref:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.AutoTransactionBehavior?displayProperty=nameWithType> property, allowing developers to trade off between performance, consistency guarantees, and failure behavior depending on the application’s needs.
 
-* **Auto** (default) – EF automatically groups operations into transactional batches, which are executed sequentially. If a batch fails, execution stops immediately and no subsequent changes are saved, while any previously successful batches remain committed. This generally provides good performance when performing multiple operations that can be grouped by partition key value, with a best-effort approximation of atomicity.
+* **Auto** (default) – EF automatically groups operations into transactional batches, which are executed sequentially. If saving fails, any previously successful batches remain committed.
 * **Never** – Transactional batches aren't used, and each operation is performed individually. Unless [bulk execution](#bulk-execution) is enabled, the operations are executed sequentially, in the order they were tracked; this can be slower, especially for large numbers of changes. This was the behavior prior to version 11.
 * **Always** – Requires that all operations can be executed as a single transaction batch; if any operation cannot be included in a batch (see [Limitations](#limitations)), an exception is thrown. This allows you to guarantee full atomicity (and a single roundtrip) when executing `SaveChangesAsync`, but it is then up to you to manually ensure that all operations can be performed in a transactional batch.
 
@@ -36,7 +36,9 @@ Here is an example of using <xref:Microsoft.EntityFrameworkCore.AutoTransactionB
 
 ### Retries on transient failures
 
-Starting with EF 11, the Azure Cosmos DB provider's default execution strategy retries queries, individual document operations and transactional batches when Azure Cosmos DB returns a transient error (for example, HTTP status code 408, 410, 429 or 503). Retrying doesn't make multiple batches atomic: since each batch is committed independently, a transient failure that occurs after some batches of a `SaveChangesAsync` call have already been committed can cause the retry to execute those batches again, which typically fails with a conflict error for newly-added documents. If you need a `SaveChangesAsync` call to be atomic, use <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> as shown above.
+Starting with EF Core 11, the Azure Cosmos DB provider can retry transient failures, such as an HTTP 408 timeout, while fetching a query results page or executing transactional batches.
+
+With the default <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Auto> setting in EF Core 11.0.0, the execution strategy can retry the entire save operation, not just the batch that failed. It can resend a batch even after Azure Cosmos DB acknowledged it, which can cause conflicts on inserts. Use <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> if all writes in a save operation must be atomic. Even with a single batch, a timeout can leave its outcome unknown.
 
 ## Bulk execution
 

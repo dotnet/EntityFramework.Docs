@@ -2,11 +2,27 @@
 title: Advanced Performance Topics - EF Core
 description: Advanced performance topics for Entity Framework Core
 author: SamMonoRT
-ms.date: 11/21/2025
+ms.date: 12/10/2026
 uid: core/performance/advanced-performance-topics
 ms.custom: sfi-ropc-nochange
 ---
 # Advanced Performance Topics
+
+## Getting entries in specific states
+
+<xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType>, added in EF Core 11, returns entries only for entities in the given states. Pass `true` for each of the `added`, `modified`, `deleted`, and `unchanged` parameters to include entities in that state; all of these parameters default to `false`. A generic overload, `GetEntriesForState<TEntity>`, also filters by type in the same way as `Entries<TEntity>`.
+
+Unlike `Entries`, `GetEntriesForState` does not call [DetectChanges](xref:core/change-tracking/change-detection), and so returns entries based on the states currently known to the change tracker. This makes it cheaper to call when many entities are tracked, but changes made directly to entity properties won't be reflected until changes are detected. Call <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.DetectChanges?displayProperty=nameWithType> explicitly first if the results must include such changes. For example:
+
+[!code-csharp[Using_ChangeTracker_GetEntriesForState_1](../../../samples/core/ChangeTracking/AccessingTrackedEntities/Samples.cs?name=Using_ChangeTracker_GetEntriesForState_1)]
+
+The output shows that the modified post is only returned after changes have been detected, while the post that was explicitly added with `Add` is returned both times:
+
+```output
+Before DetectChanges: 'What's new in EF Core 11' is Added
+After DetectChanges: 'What's new in EF Core 11' is Added
+After DetectChanges: 'Announcing EF Core 5.0' is Modified
+```
 
 ## DbContext pooling
 
@@ -23,8 +39,6 @@ To enable context pooling, simply replace `AddDbContext` with <xref:Microsoft.Ex
 [!code-csharp[Main](../../../samples/core/Performance/AspNetContextPooling/Program.cs#AddDbContextPool)]
 
 The `poolSize` parameter of <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddDbContextPool*> sets the maximum number of instances retained by the pool (defaults to 1024). Once `poolSize` is exceeded, new context instances are not cached and EF falls back to the non-pooling behavior of creating instances on demand.
-
-A pooled context factory can also be registered in dependency injection with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory*>. Starting with EF Core 11, this method can be called without an options delegate, with the context configured separately using `ConfigureDbContext`; see [Pooled DbContext factory with ConfigureDbContext](xref:core/dbcontext-configuration/index#pooled-dbcontext-factory-with-configuredbcontext).
 
 ### [Without dependency injection](#tab/without-di)
 

@@ -19,7 +19,7 @@ public static class CastsSample
             await context.Database.EnsureCreatedAsync();
 
             context.AddRange(
-                new Product { Id = 1, Category = "Pens", Code = "A-", Quantity = 10, Price = 3.5 },
+                new Product { Id = 1, Category = "Pens", Code = "A-", Quantity = 10, Price = -3.5 },
                 new Product { Id = 2, Category = "Pens", Code = "B-", Quantity = 3, Price = 12.25 });
 
             await context.SaveChangesAsync();
@@ -51,9 +51,8 @@ public static class CastsSample
             Check(labels.Single() == "A-10", "Expected concatenated label.");
 
             // Narrowing casts are removed and don't truncate on the server; use Math.Truncate instead.
-            Check(await context.Products.CountAsync(p => (int)p.Price == 3) == 0, "Expected narrowing cast not to truncate.");
-            Check(await context.Products.CountAsync(p => Math.Truncate(p.Price) == 3) == 1, "Expected Math.Truncate to truncate.");
-            Check(await context.Products.CountAsync(p => Math.Floor(p.Price) == 3) == 1, "Expected Math.Floor to truncate.");
+            Check(await context.Products.CountAsync(p => (int)p.Price == -3) == 0, "Expected narrowing cast not to truncate.");
+            Check(await context.Products.CountAsync(p => Math.Truncate(p.Price) == -3) == 1, "Expected Math.Truncate to round toward zero.");
         }
 
         Console.WriteLine("Casts and conversions: translated and executed.");

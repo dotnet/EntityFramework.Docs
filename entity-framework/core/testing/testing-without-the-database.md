@@ -69,7 +69,7 @@ When testing code that resolves the context from dependency injection, the appli
 
 [!code-csharp[Main](../../../samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs?name=ReplaceProvider)]
 
-See [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration) for more details. The full sample code can be viewed [here](https://github.com/dotnet/EntityFramework.Docs/blob/main/samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs).
+For details on removing a context's dependency-injection registration before replacing its provider, see [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration). The full sample code can be viewed [here](https://github.com/dotnet/EntityFramework.Docs/blob/main/samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs).
 
 ## In-memory provider
 

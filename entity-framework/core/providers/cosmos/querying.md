@@ -273,7 +273,7 @@ WHERE ((c["Quantity"] / 4) = 2.5)
 ```
 
 > [!WARNING]
-> Since numeric casts are removed, narrowing casts don't truncate values on the server. For example, `(int)p.Price == 3` is translated to `c["Price"] = 3`, so a document with a `Price` of `3.5` doesn't match, unlike in .NET. Use <xref:System.Math.Floor*?displayProperty=nameWithType> or <xref:System.Math.Truncate*?displayProperty=nameWithType> instead of narrowing casts when you need to discard the fractional part.
+> Since numeric casts are removed, narrowing casts don't truncate values on the server. For example, `(int)p.Price == -3` compares `Price` directly to `-3`, so it doesn't match `-3.5` as it would in .NET. Use <xref:System.Math.Truncate*?displayProperty=nameWithType> to discard the fractional part and round toward zero.
 
 When a string is concatenated with a non-string value using the `+` operator, the non-string value is converted using the [ToString](/azure/cosmos-db/nosql/query/tostring) function:
 

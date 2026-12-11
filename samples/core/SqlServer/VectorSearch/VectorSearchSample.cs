@@ -13,7 +13,7 @@ public static class VectorSearchSample
     {
         Console.WriteLine("=== Vector search ===");
 
-        var embedding = new SqlVector<float>(new float[] { 0.9f, 0.1f, 0f });
+        var queryVector = new SqlVector<float>(new float[] { 0.9f, 0.1f, 0f });
 
         await using (var context = new BlogContext())
         {
@@ -29,7 +29,7 @@ public static class VectorSearchSample
 
             #region VectorDistance
             var topSimilarBlogs = await context.Blogs
-                .OrderBy(b => EF.Functions.VectorDistance("cosine", b.Embedding, embedding))
+                .OrderBy(b => EF.Functions.VectorDistance("cosine", b.Embedding, queryVector))
                 .Take(3)
                 .ToListAsync();
             #endregion
@@ -61,18 +61,18 @@ public static class VectorSearchSample
         {
             Console.WriteLine(context.Database.GenerateCreateScript());
 
-            await VectorSearch(context, embedding);
-            await VectorSearchWithFilter(context, embedding);
-            await ExactVectorSearch(context, embedding);
-            await HybridSearch(context, "veggies", embedding);
+            await VectorSearch(context, queryVector);
+            await VectorSearchWithFilter(context, queryVector);
+            await ExactVectorSearch(context, queryVector);
+            await HybridSearch(context, "veggies", queryVector);
         }
     }
 
-    private static async Task VectorSearch(SearchContext context, SqlVector<float> embedding)
+    private static async Task VectorSearch(SearchContext context, SqlVector<float> queryVector)
     {
         #region VectorSearch
         var results = await context.Blogs
-            .VectorSearch(b => b.Embedding, embedding, "cosine")
+            .VectorSearch(b => b.Embedding, queryVector, "cosine")
             .OrderBy(r => r.Distance)
             .Take(5)
             .WithApproximate()
@@ -85,11 +85,11 @@ public static class VectorSearchSample
         #endregion
     }
 
-    private static async Task VectorSearchWithFilter(SearchContext context, SqlVector<float> embedding)
+    private static async Task VectorSearchWithFilter(SearchContext context, SqlVector<float> queryVector)
     {
         #region VectorSearchWithFilter
         var searchResults = await context.Blogs
-            .VectorSearch(b => b.Embedding, embedding, "cosine")
+            .VectorSearch(b => b.Embedding, queryVector, "cosine")
             .Where(r => r.Distance < 0.05)
             .OrderBy(r => r.Distance)
             .Select(r => new { Blog = r.Value, r.Distance })
@@ -99,19 +99,19 @@ public static class VectorSearchSample
         #endregion
     }
 
-    private static async Task ExactVectorSearch(SearchContext context, SqlVector<float> embedding)
+    private static async Task ExactVectorSearch(SearchContext context, SqlVector<float> queryVector)
     {
         #region ExactVectorSearch
         // Exact kNN search (no vector index used)
         var blogs = await context.Blogs
-            .VectorSearch(b => b.Embedding, embedding, "cosine")
+            .VectorSearch(b => b.Embedding, queryVector, "cosine")
             .OrderBy(r => r.Distance)
             .Take(5)
             .ToListAsync();
         #endregion
     }
 
-    private static async Task<List<Article>> HybridSearch(SearchContext context, string textualQuery, SqlVector<float> queryEmbedding)
+    private static async Task<List<Article>> HybridSearch(SearchContext context, string queryText, SqlVector<float> queryVector)
     {
         #region HybridSearch
         const int k = 20;
@@ -119,7 +119,7 @@ public static class VectorSearchSample
         // 1. Full-text search: the top k articles, ordered by full-text rank
         var fullTextResults = await context.Articles
             .Join(
-                context.Articles.FreeTextTable<Article, int>(textualQuery, topN: k),
+                context.Articles.FreeTextTable<Article, int>(queryText, topN: k),
                 a => a.Id,
                 ftt => ftt.Key,
                 (a, ftt) => new { Article = a, ftt.Rank })
@@ -129,7 +129,7 @@ public static class VectorSearchSample
 
         // 2. Vector (semantic) search: the top k articles, ordered by distance
         var vectorResults = await context.Articles
-            .VectorSearch(a => a.Embedding, queryEmbedding, "cosine")
+            .VectorSearch(a => a.Embedding, queryVector, "cosine")
             .OrderBy(r => r.Distance)
             .Select(r => r.Value)
             .Take(k)

@@ -241,17 +241,17 @@ EF Core used `Newtonsoft.Json` (via `JObject`) internally for all document seria
 
 #### New behavior
 
-Starting with EF Core 11, the `__jObject` shadow property no longer exists. EF Core now uses `System.Text.Json` (`Utf8JsonReader`/`Utf8JsonWriter`) for document serialization and deserialization, and no longer depends on `Newtonsoft.Json`.
+Starting with EF Core 11, the `__jObject` shadow property no longer exists. EF Core now uses <xref:System.Text.Json> for document serialization and deserialization. The Azure Cosmos DB provider package in 11.0.0 still references `Newtonsoft.Json`.
 
 Accessing the `"__jObject"` property will throw an `InvalidOperationException`.
 
 #### Why
 
-The `JObject`-based approach required a dependency on `Newtonsoft.Json` and limited performance improvements. Switching to `System.Text.Json` aligns EF Core Cosmos with the rest of the .NET ecosystem and enables significant performance gains in the materializer.
+Switching from the `JObject`-based approach to <xref:System.Text.Json> improves materialization performance.
 
 #### Mitigations
 
-To access the raw JSON document, use the `CosmosClient` directly instead of relying on `__jObject`:
+To access the raw JSON document, use <xref:Microsoft.EntityFrameworkCore.CosmosDatabaseFacadeExtensions.GetCosmosClient*> instead of relying on `__jObject`:
 
 ```csharp
 var cosmosClient = context.Database.GetCosmosClient();

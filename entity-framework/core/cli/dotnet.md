@@ -478,11 +478,7 @@ The configuration file is a JSON object with the following optional properties:
 
 All properties are optional. Only include the properties you need.
 
-The file must contain strict JSON. Comments, trailing commas, and unknown properties (including properties whose names don't match the casing shown above) aren't allowed, and values must have the types shown in the table. If the file is invalid, `dotnet ef` reports an error such as the following and doesn't run the command:
-
-```output
-Unable to read 'C:\src\MyApp\.config\dotnet-ef.json'. Remove the unsupported 'output' property.
-```
+The file must contain strict JSON. Comments, trailing commas, and unknown properties (including properties whose names don't match the casing shown above) aren't allowed, and values must have the types shown in the table.
 
 > [!NOTE]
 > Explicit command-line options always take precedence over values from the configuration file.

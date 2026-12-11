@@ -87,7 +87,7 @@ For more information, see [Complex types with TPT and TPC inheritance](xref:core
 
 ### Complex types in Azure Cosmos DB
 
-Complex types are now fully supported in the Azure Cosmos DB provider, embedded as nested JSON objects or arrays. For more information, [see the Cosmos DB section below](#cosmos-complex-types) and [Complex types](xref:core/providers/cosmos/modeling#complex-types).
+The Azure Cosmos DB provider also supports [mapping complex types to embedded JSON](#cosmos-complex-types).
 
 <a name="complex-types-property-chaining"></a>
 
@@ -410,23 +410,9 @@ For the full `JSON_PATH_EXISTS` SQL Server documentation, see [`JSON_PATH_EXISTS
 ### VECTOR_SEARCH() and vector indexes
 
 > [!WARNING]
-> `VECTOR_SEARCH()` and vector indexes are currently preview features in SQL Server, and not all SQL Server editions and versions support them; see the [SQL Server documentation](/sql/t-sql/functions/vector-search-transact-sql). The EF Core APIs for these features are experimental and produce the `EF9105` diagnostic, which you must suppress to use them (for example, with `<NoWarn>$(NoWarn);EF9105</NoWarn>` in your project file).
+> Not all SQL Server editions and versions support [`VECTOR_SEARCH()`](/sql/t-sql/functions/vector-search-transact-sql).
 
-In EF Core 10, we introduced translation for `EF.Functions.VectorDistance()`, which is a scalar function that computes the distance between two vectors. This function can be used in LINQ queries for vector similarity search, allowing you to find the most similar embeddings to a given embedding. However, `VectorDistance()` computes an _exact_ distance between the given vectors.
-
-When querying large datasets, SQL Server 2025 also supports performing _approximate_ search over a [vector index](/sql/t-sql/statements/create-vector-index-transact-sql), which provides much better performance at the expense of returning items that are approximately similar - rather than exactly similar - to the query. EF 11 now supports creating vector indexes through migrations with <xref:Microsoft.EntityFrameworkCore.SqlServerEntityTypeBuilderExtensions.HasVectorIndex*>; the distance metric is required and is specified with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.SqlServerVectorIndexBuilder`1.HasMetric*>:
-
-[!code-csharp[VectorIndex](../../../../samples/core/SqlServer/VectorSearch/VectorSearchContext.cs?name=VectorIndex)]
-
-Once you have a vector index, you can use the <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.VectorSearch*> extension method on your `DbSet`, and chain `Take()` and <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.WithApproximate*> to perform an approximate search:
-
-[!code-csharp[VectorSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorSearch)]
-
-This translates to the SQL Server [`VECTOR_SEARCH()`](/sql/t-sql/functions/vector-search-transact-sql) table-valued function. `Take()` specifies the number of results to return, and `WithApproximate()` instructs SQL Server to use the vector index for approximate nearest neighbor (ANN) search, adding `WITH APPROXIMATE` to the SQL `TOP` clause. Without `WithApproximate()`, an exact k-nearest neighbor (kNN) search is performed instead.
-
-`VectorSearch()` returns <xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1>, allowing you to access the distance alongside the entity.
-
-For more information, see the [full documentation on vector search](xref:core/providers/sql-server/vector-search).
+EF Core 11 supports creating vector indexes in migrations with <xref:Microsoft.EntityFrameworkCore.SqlServerEntityTypeBuilderExtensions.HasVectorIndex*> and querying similar vectors with <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.VectorSearch*>. Combine the latter with <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.WithApproximate*> for approximate nearest neighbor searches that use the vector index. These APIs are experimental (`EF9105`). See [Vector search](xref:core/providers/sql-server/vector-search) for examples.
 
 <a name="sqlserver-vector-not-auto-loaded"></a>
 
@@ -480,25 +466,13 @@ Previously, full-text catalog and index creation had to be managed manually by a
 
 #### Full-text search table-valued functions
 
-EF Core has long provided support for SQL Server's full-text search predicates `FREETEXT()` and `CONTAINS()`, via `EF.Functions.FreeText()` and `EF.Functions.Contains()`. These predicates can be used in LINQ `Where()` clauses to filter results based on search criteria.
-
-However, SQL Server also has table-valued function versions of these functions, [`FREETEXTTABLE()`](/sql/relational-databases/system-functions/freetexttable-transact-sql) and [`CONTAINSTABLE()`](/sql/relational-databases/system-functions/containstable-transact-sql), which also return a ranking score along with the results, providing additional flexibility over the predicate versions. EF 11 now supports these table-valued functions via <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.FreeTextTable*> and <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.ContainsTable*>. Both return <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1>, which contains the key of each matching row and its rank; to get the entities, join the results back to the table on the key:
-
-[!code-csharp[FreeTextTable](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTable)]
-
-This allows for more sophisticated result ordering and filtering based on relevance scores.
-
-For more information, see the [full documentation on full-text search](xref:core/providers/sql-server/full-text-search).
+Unlike the full-text search predicates, the new <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.FreeTextTable*> and <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.ContainsTable*> methods return the key and relevance rank of each matching row. To materialize entities with their ranks, join the results back to the table on the key. See [Full-text search](xref:core/providers/sql-server/full-text-search) for examples.
 
 <a name="sqlserver-hybrid-search"></a>
 
 #### Hybrid search
 
-SQL Server vector search can be combined with full-text table-valued functions to implement _hybrid search_: full-text search finds exact linguistic matches, vector search finds semantically similar results, and the two rankings are merged. With EF Core 11, both searches can be expressed in LINQ and their top results combined - for example with reciprocal rank fusion (RRF), which scores each row by its position in each result list:
-
-[!code-csharp[HybridSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=HybridSearch)]
-
-For more information, see the [SQL Server vector search documentation](xref:core/providers/sql-server/vector-search#hybrid-search).
+With EF Core 11, both vector and ranked full-text searches can be expressed in LINQ. Combine their results to find both semantic and keyword matches. The [hybrid search example](xref:core/providers/sql-server/vector-search#hybrid-search) shows how to combine the rankings with reciprocal rank fusion.
 
 <a name="sql-server-json-contains"></a>
 
@@ -644,18 +618,7 @@ For more information, see the [full documentation on temporal tables](xref:core/
 
 ### Visible temporal period columns
 
-By default, EF creates temporal period columns as `HIDDEN`, so they aren't returned by `SELECT *`. Starting with EF Core 11, a period column can be made visible by calling <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.TemporalPeriodPropertyBuilder.IsHidden*> with `false`:
-
-```csharp
-modelBuilder.Entity<Employee>()
-    .ToTable("Employees", tb => tb.IsTemporal(ttb =>
-    {
-        ttb.HasPeriodStart(e => e.PeriodStart).IsHidden(false);
-        ttb.HasPeriodEnd(e => e.PeriodEnd).IsHidden(false);
-    }));
-```
-
-For more information, see [Making period columns visible](xref:core/providers/sql-server/temporal-tables#making-period-columns-visible).
+EF Core 11 lets you include temporal period columns in `SELECT *` by configuring them with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.TemporalPeriodPropertyBuilder.IsHidden*> set to `false`. See [Making period columns visible](xref:core/providers/sql-server/temporal-tables#making-period-columns-visible) for an example.
 
 <a name="sqlserver-parse"></a>
 
@@ -759,31 +722,11 @@ For the complete list of translations, see the [SQLite function mappings](xref:c
 
 ### Complex types
 
-EF Core [complex types](xref:core/what-is-new/ef-core-10.0/whatsnew#complex-types) are now fully supported in the Azure Cosmos DB provider; they are embedded as nested JSON objects (or arrays, for collections) within the owning document, with support for queries, inserts, and updates.
+The Azure Cosmos DB provider can now map [complex types](xref:core/what-is-new/ef-core-10.0/whatsnew#complex-types) as [embedded JSON](xref:core/providers/cosmos/modeling#embedded-entities). Configure a nested JSON object with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.ComplexProperty*> or a JSON array with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.ComplexCollection*>:
 
-For example, the following configures `ShippingAddress` as a complex type:
+[!code-csharp[ComplexTypesConfiguration](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=ComplexTypesConfiguration)]
 
-#### [Fluent API](#tab/fluent-api)
-
-```csharp
-modelBuilder.Entity<Order>()
-    .ComplexProperty(o => o.ShippingAddress);
-```
-
-#### [Data Annotations](#tab/data-annotations)
-
-```csharp
-[ComplexType]
-public class ShippingAddress
-{
-    public required string Street { get; set; }
-    public required string City { get; set; }
-}
-```
-
-***
-
-Complex types are generally a better fit than owned types when mapping to JSON documents: unlike owned types, complex types have value semantics and no identity, which means they work better in scenarios such as comparing two embedded objects within the same document.
+Unlike owned types, complex types have value semantics and no identity. For example, you can compare two embedded addresses in the same document by their property values.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -816,15 +759,7 @@ For more information, see [Indexing policy](xref:core/providers/cosmos/modeling#
 
 ### Transactional batches
 
-Azure Cosmos DB supports [transactional batches](/azure/cosmos-db/transactional-batch), which allow multiple operations to be executed atomically and in a single roundtrip against a single partition. Starting with EF Core 11, the provider leverages transactional batches by default, providing best-effort atomicity and improved performance when saving changes.
-
-The batching behavior can be controlled via the <xref:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.AutoTransactionBehavior?displayProperty=nameWithType> property:
-
-* **Auto** (default): Operations are grouped into transactional batches by container and partition. Batches are executed sequentially; if a batch fails, subsequent batches are not executed.
-* **Never**: Transactional batches aren't used, and each operation is performed individually. Unless [bulk execution](#cosmos-bulk-execution) is allowed, operations are executed sequentially (the pre-11 behavior).
-* **Always**: Requires all operations to fit in a single transactional batch; throws if they cannot.
-
-For more information, [see the documentation](xref:core/providers/cosmos/saving#transactionality-and-transactional-batches).
+EF Core 11 groups writes into [transactional batches](xref:core/providers/cosmos/saving#transactionality-and-transactional-batches) by default. Each batch is atomic within one container and partition; a save spanning multiple batches isn't atomic. Set <xref:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.AutoTransactionBehavior?displayProperty=nameWithType> to <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> to require a single batch or to <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Never> to disable batching.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -832,24 +767,7 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Bulk execution
 
-Azure Cosmos DB supports _bulk execution_, which allows multiple document operations to be executed in parallel and across DbContext instances, significantly improving throughput when saving many entities at once. EF Core now supports bulk execution via the <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.BulkExecutionAllowed*> option. Since transactional batches can't be executed in bulk, also set `AutoTransactionBehavior` to `Never` for the operations that should use bulk execution:
-
-```csharp
-protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    => optionsBuilder.UseCosmos(
-        "<connection string>",
-        databaseName: "OrdersDB",
-        options => options.BulkExecutionAllowed());
-```
-
-```csharp
-context.Database.AutoTransactionBehavior = AutoTransactionBehavior.Never;
-await context.SaveChangesAsync();
-```
-
-If bulk execution is allowed but `AutoTransactionBehavior` isn't `Never`, `SaveChangesAsync` throws by default, since the <xref:Microsoft.EntityFrameworkCore.Diagnostics.CosmosEventId.BulkExecutionWithTransactionalBatch?displayProperty=nameWithType> warning is configured as an error.
-
-For more information, [see the documentation](xref:core/providers/cosmos/saving#bulk-execution).
+The new <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.BulkExecutionAllowed*> option improves write throughput by executing document operations in parallel. To use it, disable transactional batching with <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Never>. See [Bulk execution](xref:core/providers/cosmos/saving#bulk-execution) for configuration and trade-offs.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -857,30 +775,7 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Session token management
 
-Azure Cosmos DB uses session tokens to track read-your-writes consistency within a session. When running in an environment with multiple instances (e.g., with round-robin load balancing), you may need to manually manage session tokens to ensure consistency across requests.
-
-EF Core now provides APIs to retrieve and set session tokens on a `DbContext`. To enable manual session token management, configure the <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.SessionTokenManagementMode*>:
-
-```csharp
-protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    => optionsBuilder.UseCosmos(
-        "<connection string>",
-        databaseName: "OrdersDB",
-        options => options.SessionTokenManagementMode(SessionTokenManagementMode.SemiAutomatic));
-```
-
-You can then retrieve and use session tokens:
-
-```csharp
-// After performing operations, retrieve the session token
-var sessionToken = context.Database.GetSessionToken();
-
-// Later, in a different context instance, apply the session token before reading
-context.Database.UseSessionToken(sessionToken);
-var result = await context.Documents.FindAsync(id);
-```
-
-For more information, [see the documentation](xref:core/providers/cosmos/saving#session-token-management).
+EF Core can now retrieve and apply Azure Cosmos DB session tokens to preserve read-your-writes consistency across requests, for example in a load-balanced app. Configure <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.SessionTokenManagementMode*> to opt in. See [Session token management](xref:core/providers/cosmos/saving#session-token-management) for the available modes and an example.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -888,7 +783,7 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Modernized JSON serializer
 
-EF Core 11 modernizes the Azure Cosmos DB provider's document serialization and deserialization to use `System.Text.Json` (`Utf8JsonReader`/`Utf8JsonWriter`) internally, replacing the previous `Newtonsoft.Json`-based approach. This improves performance and removes the dependency on `Newtonsoft.Json`.
+EF Core 11 uses <xref:System.Text.Json> instead of `Newtonsoft.Json` for Azure Cosmos DB document serialization and deserialization.
 
 As part of this change, the `__jObject` shadow property (of type `JObject`) that was previously added to every entity type has been removed, and unmapped JSON properties in documents are no longer preserved on round-trip.
 
@@ -918,20 +813,13 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Casts and conversions
 
-EF Core 11 translates numeric casts and string concatenation with non-string values in Azure Cosmos DB queries. Since Azure Cosmos DB doesn't distinguish between integer and floating-point numbers, numeric casts are translated by removing them, and non-string values concatenated to strings are converted with the `ToString` function:
-
-[!code-csharp[StringConcatenation](../../../../samples/core/Cosmos/Querying/CastsSample.cs?name=StringConcatenation)]
-
-> [!WARNING]
-> Since numeric casts are removed, narrowing casts such as `(int)p.Price` don't truncate values on the server. Use `Math.Floor` or `Math.Truncate` when you need to discard the fractional part.
-
-For more information, see [Casts and conversions](xref:core/providers/cosmos/querying#casts-and-conversions).
+EF Core 11 translates numeric casts and string concatenation with non-string values in Azure Cosmos DB queries. Numeric casts are removed from the translated query, so narrowing casts don't truncate values on the server. Use <xref:System.Math.Truncate*?displayProperty=nameWithType> to round toward zero. See [Casts and conversions](xref:core/providers/cosmos/querying#casts-and-conversions) for examples.
 
 <a name="cosmos-retries"></a>
 
 ### Retries on transient failures
 
-The Azure Cosmos DB provider's execution strategy now also retries queries whose pages fail with a transient error while being iterated, as well as failed transactional batches. Retrying doesn't make multiple batches atomic: a transient failure after some batches of a `SaveChangesAsync` call have already been committed can cause those batches to be executed again. For more information, see [Retries on transient failures](xref:core/providers/cosmos/saving#retries-on-transient-failures).
+The Azure Cosmos DB provider now retries transient failures while fetching query pages or executing transactional batches. A save spanning multiple batches isn't atomic, and a retry of the entire save can replay committed batches. See [Retries on transient failures](xref:core/providers/cosmos/saving#retries-on-transient-failures) for details.
 
 ## Migrations
 
@@ -1020,13 +908,7 @@ Improvements in snapshot generation can make the model appear to have pending ch
 
 ### Index changes use DROP_EXISTING on SQL Server
 
-When an index definition changes, SQL Server migrations now rebuild the index in a single statement using `DROP_EXISTING`, instead of dropping and recreating it:
-
-```sql
-CREATE INDEX [IX_Item] ON [Item] ([Name], [Category]) WITH (DROP_EXISTING = ON);
-```
-
-EF falls back to `DROP INDEX` and `CREATE INDEX` when other operations, such as altering an indexed column, must run between dropping and recreating the index. For more information, see [Changing an index](xref:core/providers/sql-server/indexes#changing-an-index).
+When an index definition changes, SQL Server migrations can now rebuild the index in a single statement using `DROP_EXISTING`. See [Changing an index](xref:core/providers/sql-server/indexes#changing-an-index) for examples and when EF still needs to drop and recreate the index separately.
 
 <a name="migrations-other"></a>
 
@@ -1071,27 +953,7 @@ Drop-Database -Connection "Server=test;Database=MyDb;..." -Force
 
 ### Configuration file for dotnet ef
 
-The `dotnet ef` command-line tool now supports loading default option values from a `.config/dotnet-ef.json` configuration file. This eliminates the need to repeatedly specify the same options — such as `--project` and `--startup-project` — across every command invocation.
-
-When you run `dotnet ef`, the tool searches for a `.config/dotnet-ef.json` file by walking up the directory tree from the current working directory. The first file found is used. Here's an example configuration file:
-
-```json
-{
-  "project": "src/App.Infrastructure",
-  "startupProject": "src/App.Api",
-  "framework": "net11.0",
-  "configuration": "Debug",
-  "context": "AppDbContext",
-  "runtime": "win-x64",
-  "verbose": true,
-  "noColor": false,
-  "prefixOutput": false
-}
-```
-
-Explicit command-line options always take precedence over configuration file values. Path values for `project` and `startupProject` are resolved relative to the parent of the `.config` directory containing the file. The file must contain strict JSON: comments, trailing commas, and unknown or incorrectly cased property names are rejected.
-
-For more information, see [Configuration file](xref:core/cli/dotnet#configuration-file).
+The `dotnet ef` command-line tool can now load defaults, such as `--project` and `--startup-project`, from a `.config/dotnet-ef.json` file. Explicit command-line options still take precedence. See [Configuration file](xref:core/cli/dotnet#configuration-file) for an example and the supported properties.
 
 <a name="pmc-nobuild"></a>
 
@@ -1134,31 +996,19 @@ Other commands, such as `dotnet ef migrations list` and `dotnet ef migrations bu
 
 ### Getting tracked entries by state
 
-The new <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType> method returns the tracked entries in the specified states, optionally filtered to an entity type with the generic overload. Unlike <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.Entries*>, it doesn't call `DetectChanges()`, so it's cheap to call repeatedly, but it only sees state changes that have already been detected:
-
-[!code-csharp[Using_ChangeTracker_GetEntriesForState_1](../../../../samples/core/ChangeTracking/AccessingTrackedEntities/Samples.cs?name=Using_ChangeTracker_GetEntriesForState_1)]
-
-For more information, see [Getting entries in specific states](xref:core/change-tracking/entity-entries#getting-entries-in-specific-states).
+The new <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType> method filters tracked entries by their current states without calling <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.DetectChanges*>. See [Getting entries in specific states](xref:core/performance/advanced-performance-topics#getting-entries-in-specific-states) for an example.
 
 <a name="remove-dbcontext"></a>
 
 ### Removing DbContext registrations
 
-The new <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.RemoveDbContext*> method removes a context registration, and its configuration, from an <xref:Microsoft.Extensions.DependencyInjection.IServiceCollection>. This is useful in tests, to replace the database provider configured by the application with a different one:
-
-[!code-csharp[RemoveDbContext](../../../../samples/core/Miscellaneous/ConfiguringDbContext/ConfigureDbContextSample.cs?name=RemoveDbContext)]
-
-Pass `removeConfigurationOnly: true` to remove only the configuration, keeping the context registration itself. For more information, see [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration) and [Replacing the provider registered in dependency injection](xref:core/testing/testing-without-the-database#replacing-the-provider-registered-in-dependency-injection).
+The new <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.RemoveDbContext*> method removes a context registration and its configuration from dependency injection. See [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration) or [Replacing the provider registered in dependency injection](xref:core/testing/testing-without-the-database#replacing-the-provider-registered-in-dependency-injection) for an example in tests.
 
 <a name="pooled-factory-configure"></a>
 
 ### Pooled factory without a configuration delegate
 
-<xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory*> now has an overload without an options delegate, so a pooled factory can use configuration supplied separately with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.ConfigureDbContext*>:
-
-[!code-csharp[PooledFactoryWithConfigureDbContext](../../../../samples/core/Miscellaneous/ConfiguringDbContext/ConfigureDbContextSample.cs?name=PooledFactoryWithConfigureDbContext)]
-
-For more information, see [Pooled DbContext factory with ConfigureDbContext](xref:core/dbcontext-configuration/index#pooled-dbcontext-factory-with-configuredbcontext).
+<xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory*> now has an overload without an options delegate, so a pooled factory can use configuration supplied separately with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.ConfigureDbContext*>. See [Pooled DbContext factory with ConfigureDbContext](xref:core/dbcontext-configuration/index#pooled-dbcontext-factory-with-configuredbcontext) for an example.
 
 ## Other improvements
 

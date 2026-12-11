@@ -87,7 +87,14 @@ Alternatively, to always load a vector property as part of its entity, set <xref
 
 ## Exact search with VECTOR_DISTANCE()
 
-The [`EF.Functions.VectorDistance()`](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.VectorDistance*) function translates to SQL Server's [`VECTOR_DISTANCE()`](/sql/t-sql/functions/vector-distance-transact-sql), which computes the *exact* distance between two vectors. Use it to perform similarity search for a given user query:
+The [`EF.Functions.VectorDistance()`](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.VectorDistance*) function translates to SQL Server's [`VECTOR_DISTANCE()`](/sql/t-sql/functions/vector-distance-transact-sql), which computes the *exact* distance between two vectors. First, use the same embedding generator you used for the stored vectors to create a <xref:Microsoft.Data.SqlTypes.SqlVector`1> from the query text:
+
+```csharp
+var queryText = "Find posts about Entity Framework";
+var queryVector = new SqlVector<float>(await embeddingGenerator.GenerateVectorAsync(queryText));
+```
+
+Then use the query vector to find the closest matches:
 
 [!code-csharp[VectorDistance](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorDistance)]
 
@@ -175,7 +182,7 @@ Choose the metric that best matches your embedding model and use case. Cosine si
 
 The full-text rank and the vector distance are on different scales (and a higher rank is better, while a lower distance is better), so they can't be meaningfully added together. RRF instead uses only each result's *position* in its list: a result at 1-based position *r* contributes `1 / (c + r)` to its score, where *c* is a constant (60 is commonly used), and the contributions from both lists are summed. Results that rank well in both searches end up at the top.
 
-The following example retrieves the top `k` results from each search with EF Core, and then fuses them on the client:
+The following example uses the `queryText` and `queryVector` from the exact search example. It retrieves the top `k` results from each search and then fuses them on the client:
 
 [!code-csharp[HybridSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=HybridSearch)]
 
