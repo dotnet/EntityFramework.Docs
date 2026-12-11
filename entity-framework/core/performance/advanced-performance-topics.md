@@ -24,6 +24,8 @@ To enable context pooling, simply replace `AddDbContext` with <xref:Microsoft.Ex
 
 The `poolSize` parameter of <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddDbContextPool*> sets the maximum number of instances retained by the pool (defaults to 1024). Once `poolSize` is exceeded, new context instances are not cached and EF falls back to the non-pooling behavior of creating instances on demand.
 
+A pooled context factory can also be registered in dependency injection with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory*>. Starting with EF Core 11, this method can be called without an options delegate, with the context configured separately using `ConfigureDbContext`; see [Pooled DbContext factory with ConfigureDbContext](xref:core/dbcontext-configuration/index#pooled-dbcontext-factory-with-configuredbcontext).
+
 ### [Without dependency injection](#tab/without-di)
 
 To use context pooling without dependency injection, initialize a `PooledDbContextFactory` and request context instances from it:

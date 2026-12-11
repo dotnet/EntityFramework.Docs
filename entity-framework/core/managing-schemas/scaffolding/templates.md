@@ -2,7 +2,7 @@
 title: Custom Reverse Engineering Templates - EF Core
 description: Using T4 text templates to customize the scaffolded code when reverse engineering an Entity Framework Core model from a database
 author: SamMonoRT
-ms.date: 08/16/2022
+ms.date: 12/10/2026
 uid: core/managing-schemas/scaffolding/templates
 ---
 # Custom Reverse Engineering Templates
@@ -40,6 +40,9 @@ The `DbContext.t4` template is used to scaffold a DbContext class for the databa
 
 > [!TIP]
 > The .t4 extension is used (instead of .tt) to prevent Visual Studio from transforming the templates. The templates will be transformed by EF Core instead.
+
+> [!NOTE]
+> These templates only affect reverse engineering. Migrations aren't generated from T4 templates, so customizing these templates doesn't change migration code. The default reverse engineering templates already emit file-scoped namespaces (`namespace MyApp;`), and that's unchanged in EF Core 11. The switch to file-scoped namespaces in EF Core 11 applies only to [generated migrations and model snapshots](xref:core/managing-schemas/migrations/managing#add-a-migration).
 
 ## Introduction to T4
 

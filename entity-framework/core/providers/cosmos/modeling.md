@@ -2,7 +2,7 @@
 title: Modeling - Azure Cosmos DB Provider - EF Core
 description: Configuring the model with the Azure Cosmos DB EF Core Provider
 author: SamMonoRT
-ms.date: 06/09/2026
+ms.date: 12/10/2026
 uid: core/providers/cosmos/modeling
 ---
 # Configuring the model with the EF Core Azure Cosmos DB Provider
@@ -99,7 +99,7 @@ Once your partition key properties are properly configured, you can provide valu
 
 Starting with EF Core 11.0, the Azure Cosmos DB provider emits more of the EF model's index configuration into the container [indexing policy](/azure/cosmos-db/index-policy).
 
-By default, Azure Cosmos DB automatically indexes all properties. You can configure this automatic indexing policy and exclude individual paths:
+By default, Azure Cosmos DB automatically indexes all properties. You can configure this automatic indexing policy using <xref:Microsoft.EntityFrameworkCore.CosmosEntityTypeBuilderExtensions.HasAutomaticIndexing*> and exclude individual paths:
 
 ```csharp
 modelBuilder.Entity<Order>()
@@ -107,7 +107,7 @@ modelBuilder.Entity<Order>()
     .Except("/InternalNotes/?");
 ```
 
-To index only explicitly configured paths, configure indexes with `HasIndex`. Automatic indexing is disabled automatically as soon as any single-property index is defined, so there is no need to call `HasAutomaticIndexing(false)` explicitly:
+To index only explicitly configured paths, configure indexes with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.HasIndex*>. As soon as any single-property index is defined, automatic indexing of all paths is disabled: the indexing policy includes only the configured paths and excludes the root `/*` path, so there is no need to call `HasAutomaticIndexing(false)` explicitly:
 
 ```csharp
 modelBuilder.Entity<Order>(b =>
@@ -241,6 +241,66 @@ The shadow time-to-live property is then set by [accessing the tracked entity](x
 [!code-csharp[SetTtlShadow](../../../../samples/core/Miscellaneous/NewInEFCore6.Cosmos/CosmosModelConfigurationSample.cs?name=SetTtlShadow)]
 
 ## Embedded entities
+
+Azure Cosmos DB is a document database, and related data is commonly embedded within the same JSON document as its owner. EF supports mapping such embedded data either as [complex types](xref:core/modeling/complex-types) or as [owned entity types](xref:core/modeling/owned-entities).
+
+### Complex types
+
+Complex types are the recommended way to model embedded data that doesn't have its own identity, such as addresses or order lines. Unlike owned entity types, complex types don't have keys and are compared by value. Consider the following types:
+
+[!code-csharp[ComplexTypesModel](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=ComplexTypesModel)]
+
+Use <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.ComplexProperty*> to map a single complex type, and <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.ComplexCollection*> to map a collection of complex types:
+
+[!code-csharp[ComplexTypesConfiguration](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=ComplexTypesConfiguration)]
+
+Complex types are saved like any other data:
+
+[!code-csharp[SaveComplexTypes](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=SaveComplexTypes)]
+
+Complex properties are stored as nested JSON objects, and complex collections as JSON arrays within the same document:
+
+```json
+{
+    "$type": "Order",
+    "Id": 1,
+    "CustomerId": "alice",
+    "id": "1",
+    "BillingAddress": {
+        "City": "London",
+        "Street": "221 B Baker St"
+    },
+    "Lines": [
+        {
+            "Quantity": 2,
+            "Sku": "BOOK-1"
+        },
+        {
+            "Quantity": 10,
+            "Sku": "PEN-7"
+        }
+    ],
+    "ShippingAddress": {
+        "City": "London",
+        "Street": "221 B Baker St"
+    },
+    "_rid": "rCJfANhd+tgBAAAAAAAAAA==",
+    "_self": "dbs/rCJfAA==/colls/rCJfANhd+tg=/docs/rCJfANhd+tgBAAAAAAAAAA==/",
+    "_etag": "\"00000000-0000-0000-891d-8a56a40501dd\"",
+    "_attachments": "attachments/",
+    "_ts": 1796958785
+}
+```
+
+Complex types can be used in queries, including filtering on nested properties, querying into complex collections, and comparing complex type instances by value:
+
+[!code-csharp[QueryComplexTypes](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=QueryComplexTypes)]
+
+Changes to complex type properties and complex collections are detected and saved as part of the containing document:
+
+[!code-csharp[UpdateComplexTypes](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=UpdateComplexTypes)]
+
+### Owned entity types
 
 > [!NOTE]
 > Related entity types are configured as owned by default. To prevent this for a specific entity type call <xref:Microsoft.EntityFrameworkCore.ModelBuilder.Entity*?displayProperty=nameWithType>.

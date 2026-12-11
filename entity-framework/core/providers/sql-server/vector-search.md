@@ -2,7 +2,7 @@
 title: Microsoft SQL Server Database Provider - Vector Search - EF Core
 description: Using vectors and embeddings to perform similarity search with the Entity Framework Core Microsoft SQL Server database provider
 author: SamMonoRT
-ms.date: 06/09/2026
+ms.date: 12/10/2026
 uid: core/providers/sql-server/vector-search
 ---
 # Vector search in the SQL Server EF Core Provider
@@ -66,20 +66,30 @@ await context.SaveChangesAsync();
 
 Once you have embeddings saved to your database, you're ready to perform vector similarity search over them.
 
-> [!NOTE]
-> Starting with EF Core 11, vector properties are not loaded by default when querying entities, since vectors are typically large and are rarely needed to be read back. Prior to EF Core 11, vector properties were always loaded like any other property.
+### Loading vector properties
+
+Starting with EF Core 11, vector properties are not loaded by default when querying entities, since vectors are typically large and are rarely needed to be read back. For example, `context.Blogs.ToListAsync()` generates the following SQL, which doesn't include the `Embedding` column:
+
+```sql
+SELECT [b].[Id], [b].[Name]
+FROM [Blogs] AS [b]
+```
+
+Prior to EF Core 11, vector properties were always loaded like any other property.
+
+When you do need to read a vector back, project it explicitly:
+
+[!code-csharp[ProjectEmbedding](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=ProjectEmbedding)]
+
+Alternatively, to always load a vector property as part of its entity, set <xref:Microsoft.EntityFrameworkCore.Metadata.IMutableProperty.IsAutoLoaded> to `true` in your model configuration:
+
+[!code-csharp[AutoLoaded](../../../../samples/core/SqlServer/VectorSearch/VectorSearchContext.cs?name=AutoLoaded)]
 
 ## Exact search with VECTOR_DISTANCE()
 
-The [`EF.Functions.VectorDistance()`](/sql/t-sql/functions/vector-distance-transact-sql) function computes the *exact* distance between two vectors. Use it to perform similarity search for a given user query:
+The [`EF.Functions.VectorDistance()`](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.VectorDistance*) function translates to SQL Server's [`VECTOR_DISTANCE()`](/sql/t-sql/functions/vector-distance-transact-sql), which computes the *exact* distance between two vectors. Use it to perform similarity search for a given user query:
 
-```c#
-var sqlVector = new SqlVector<float>(await embeddingGenerator.GenerateVectorAsync("Some user query to be vectorized"));
-var topSimilarBlogs = await context.Blogs
-    .OrderBy(b => EF.Functions.VectorDistance("cosine", b.Embedding, sqlVector))
-    .Take(3)
-    .ToListAsync();
-```
+[!code-csharp[VectorDistance](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorDistance)]
 
 This function computes the distance between the query vector and every row in the table, then returns the closest matches. While this provides perfectly accurate results, it can be slow for large datasets because SQL Server must scan all rows and compute distances for each one.
 
@@ -88,88 +98,65 @@ This function computes the distance between the query vector and every row in th
 
 ## Searching with VECTOR_SEARCH()
 
+> [!NOTE]
+> `VectorSearch()` and `WithApproximate()` were added in EF Core 11.
+
 > [!WARNING]
-> `VECTOR_SEARCH()` and vector indexes are currently experimental features in SQL Server and are subject to change. The APIs in EF Core for these features are also subject to change.
+> Not all SQL Server editions and versions support `VECTOR_SEARCH()` and vector indexes; see the [SQL Server `VECTOR_SEARCH()` documentation](/sql/t-sql/functions/vector-search-transact-sql) for details.
+>
+> The EF Core APIs for these features are experimental and may change in future releases; using them produces the `EF9105` diagnostic. To acknowledge this and suppress the diagnostic, use `#pragma warning disable EF9105` in your code, or add it to `<NoWarn>` in your project file:
+>
+> ```xml
+> <PropertyGroup>
+>   <NoWarn>$(NoWarn);EF9105</NoWarn>
+> </PropertyGroup>
+> ```
 
 SQL Server's `VECTOR_SEARCH()` table-valued function retrieves rows based on vector similarity. Unlike `VECTOR_DISTANCE()` — which computes the distance between two specific vectors — `VECTOR_SEARCH()` searches an entire table for the most similar vectors to a given query vector.
 
-Use the `VectorSearch()` extension method on your `DbSet`, and chain `OrderBy()`, `Take()`, and `WithApproximate()` to perform an approximate nearest neighbor (ANN) search that uses a [vector index](/sql/t-sql/statements/create-vector-index-transact-sql):
+Use the <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.VectorSearch*> extension method on your `DbSet`, and chain `OrderBy()`, `Take()`, and <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.WithApproximate*> to perform an approximate nearest neighbor (ANN) search that uses a [vector index](#vector-indexes):
 
-```csharp
-var results = await context.Blogs
-    .VectorSearch(b => b.Embedding, embedding, "cosine")
-    .OrderBy(r => r.Distance)
-    .Take(5)
-    .WithApproximate()
-    .ToListAsync();
-
-foreach (var result in results)
-{
-    Console.WriteLine($"Blog {result.Value.Id} with distance {result.Distance}");
-}
-```
+[!code-csharp[VectorSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorSearch)]
 
 This translates to the following SQL:
 
 ```sql
-SELECT TOP(@__p_1) WITH APPROXIMATE [b].[Id], [b].[Name], [v].[Distance]
+SELECT TOP(@p1) WITH APPROXIMATE [b].[Id], [b].[Name], [v].[Distance]
 FROM VECTOR_SEARCH(
     TABLE = [Blogs] AS [b],
     COLUMN = [Embedding],
-    SIMILAR_TO = @__embedding_0,
+    SIMILAR_TO = @p,
     METRIC = 'cosine'
 ) AS [v]
 ORDER BY [v].[Distance]
 ```
 
-`VectorSearch()` returns `VectorSearchResult<TEntity>`, which allows you to access both the entity and the computed distance:
+`VectorSearch()` returns <xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1>, which allows you to access both the entity (<xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1.Value>) and the computed distance (<xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1.Distance>):
 
-```csharp
-var searchResults = await context.Blogs
-    .VectorSearch(b => b.Embedding, embedding, "cosine")
-    .Where(r => r.Distance < 0.05)
-    .OrderBy(r => r.Distance)
-    .Select(r => new { Blog = r.Value, Distance = r.Distance })
-    .Take(3)
-    .WithApproximate()
-    .ToListAsync();
-```
+[!code-csharp[VectorSearchWithFilter](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorSearchWithFilter)]
 
 This allows you to filter on the similarity score, present it to users, etc.
 
 ### WithApproximate()
 
-`WithApproximate()` instructs SQL Server to use the vector index for approximate nearest neighbor (ANN) search, which provides significantly better performance for large datasets. It causes `WITH APPROXIMATE` to be added to the SQL `TOP` clause. `WithApproximate()` must be called after `Take()`, which specifies the number of results to return.
+`WithApproximate()` instructs SQL Server to use the vector index for approximate nearest neighbor (ANN) search, which provides significantly better performance for large datasets. It causes `WITH APPROXIMATE` to be added to the SQL `TOP` clause. `WithApproximate()` must be called after `Take()`, which specifies the number of results to return. To skip results, call `Skip()` after `WithApproximate()` (`Take().WithApproximate().Skip()`); `Skip().Take().WithApproximate()` isn't supported.
 
 Without `WithApproximate()`, the query performs an exact k-nearest neighbor (kNN) search that scans all rows, without using the vector index:
 
-```csharp
-// Exact kNN search (no vector index used)
-var blogs = await context.Blogs
-    .VectorSearch(b => b.Embedding, embedding, "cosine")
-    .OrderBy(r => r.Distance)
-    .Take(5)
-    .ToListAsync();
-```
+[!code-csharp[ExactVectorSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=ExactVectorSearch)]
+
+EF logs the <xref:Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.VectorSearchWithoutApproximateIndexWarning> warning for such queries.
 
 ### Vector indexes
 
-To use approximate search with `WithApproximate()`, you must create a vector index on your vector column. Use the `HasVectorIndex()` method in your model configuration:
+To use approximate search with `WithApproximate()`, you must create a vector index on your vector column. Use the <xref:Microsoft.EntityFrameworkCore.SqlServerEntityTypeBuilderExtensions.HasVectorIndex*> method in your model configuration, specifying the distance metric with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.SqlServerVectorIndexBuilder`1.HasMetric*> (the metric is required):
 
-```csharp
-protected override void OnModelCreating(ModelBuilder modelBuilder)
-{
-    modelBuilder.Entity<Blog>()
-        .HasVectorIndex(b => b.Embedding, "cosine");
-}
-```
+[!code-csharp[VectorIndex](../../../../samples/core/SqlServer/VectorSearch/VectorSearchContext.cs?name=VectorIndex)]
 
-This will generate the following SQL migration:
+This generates the following SQL in migrations:
 
 ```sql
-CREATE VECTOR INDEX [IX_Blogs_Embedding]
-    ON [Blogs] ([Embedding])
-    WITH (METRIC = COSINE)
+CREATE VECTOR INDEX [IX_Blogs_Embedding] ON [Blogs]([Embedding]) WITH (METRIC = 'cosine');
 ```
 
 The following distance metrics are supported for vector indexes:
@@ -186,70 +173,34 @@ Choose the metric that best matches your embedding model and use case. Cosine si
 
 *Hybrid search* combines vector similarity search with traditional [full-text search](xref:core/providers/sql-server/full-text-search) to deliver more relevant results. Vector search excels at finding semantically similar content, while full-text search is better at exact keyword matching. By combining both approaches and using Reciprocal Rank Fusion (RRF) to merge the results, you can build more intelligent search experiences.
 
-The following example shows how to implement hybrid search using EF Core, combining `FreeTextTable()` and `VectorSearch()` in a single query:
+The full-text rank and the vector distance are on different scales (and a higher rank is better, while a lower distance is better), so they can't be meaningfully added together. RRF instead uses only each result's *position* in its list: a result at 1-based position *r* contributes `1 / (c + r)` to its score, where *c* is a constant (60 is commonly used), and the contributions from both lists are summed. Results that rank well in both searches end up at the top.
 
-```csharp
-var k = 20;
-string textualQuery = ...;
-SqlVector<float> queryEmbedding = ...;
+The following example retrieves the top `k` results from each search with EF Core, and then fuses them on the client:
 
-var results = await context.Articles
-    // Perform full-text search
-    .FreeTextTable<Article, int>(textualQuery, topN: k)
-    .Join(
-        context.Articles,
-        fts => fts.Key,
-        a => a.Id,
-        (fts, a) => new { Article = a, fts.Rank })
-    // Perform vector (semantic) search, joining the results of both searches together
-    .FullJoin(
-        context.Articles.VectorSearch(b => b.Embedding, queryEmbedding, "cosine")
-            .OrderBy(r => r.Distance)
-            .Take(k)
-            .WithApproximate(),
-        fts => fts.Article.Id,
-        vs => vs.Value.Id,
-        (fts, vs) => new
-        {
-            Article = fts != null ? fts.Article : vs.Value,
-            FullTextRank = fts == null ? null : (int?)fts.Rank,
-            VectorDistance = vs == null ? null : (double?)vs.Distance
-        })
-    // Apply Reciprocal Rank Fusion (RRF) to combine the results
-    .Select(x => new
-    {
-        x.Article,
-        RrfScore = (x.FullTextRank == null ? 0.0 : 1.0 / (k + x.FullTextRank.Value))
-            + (x.VectorDistance == null ? 0.0 : 1.0 / (k + x.VectorDistance.Value))
-    })
-    .OrderByDescending(x => x.RrfScore)
-    .Take(10)
-    .Select(x => x.Article)
-    .ToListAsync();
-```
+[!code-csharp[HybridSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=HybridSearch)]
 
-This query:
+This code:
 
-1. Performs a full-text search on `Article`
-2. Performs a vector search on `Article` and combines the results with the full-text search results via a FULL JOIN
-3. Calculates the RRF score by combining both the full text and the semantic ranking
-4. Orders by RRF score, takes the desired number of results and projects out the original `Article` entities.
+1. Performs a full-text search on `Article` with <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.FreeTextTable*>, returning the top `k` articles ordered by full-text rank.
+2. Performs an approximate vector search on `Article` with `VectorSearch()`, returning the top `k` articles ordered by distance.
+3. Calculates the RRF score of each article from its position in each list (an article that appears in only one list gets a contribution from that list only), and returns the 10 articles with the highest scores.
 
-The query produces the following SQL:
+The two searches produce the following SQL:
 
 ```sql
-SELECT TOP(@__p_4) COALESCE([a].[Id], [t].[Id]) AS [Id], COALESCE([a].[Content], [t].[Content]) AS [Content], COALESCE([a].[Title], [t].[Title]) AS [Title]
-FROM FREETEXTTABLE([Articles], *, @__textualQuery_0, @__k_1) AS [f]
-INNER JOIN [Articles] AS [a] ON [f].[KEY] = [a].[Id]
-FULL JOIN (
-    SELECT TOP(@__k_1) WITH APPROXIMATE [a].[Id], [a].[Content], [a].[Title], [v].[Distance]
-    FROM VECTOR_SEARCH(
-        TABLE = [Articles] AS [a],
-        COLUMN = [Embedding],
-        SIMILAR_TO = @__queryEmbedding_2,
-        METRIC = 'cosine'
-    ) AS [v]
-    ORDER BY [v].[Distance]
-) AS [t] ON [a].[Id] = [t].[Id]
-ORDER BY ISNULL(1.0E0 / CAST(@__k_1 + [f].[RANK] AS float), 0.0E0) + ISNULL(1.0E0 / (CAST(@__k_1 AS float) + [t].[Distance]), 0.0E0) DESC
+SELECT [a].[Id], [a].[Contents], [a].[Title]
+FROM [Articles] AS [a]
+INNER JOIN FREETEXTTABLE([Articles], *, @p, @p1) AS [f] ON [a].[Id] = [f].[KEY]
+ORDER BY [f].[RANK] DESC
+
+SELECT TOP(@p1) WITH APPROXIMATE [a].[Id], [a].[Contents], [a].[Title]
+FROM VECTOR_SEARCH(
+    TABLE = [Articles] AS [a],
+    COLUMN = [Embedding],
+    SIMILAR_TO = @p,
+    METRIC = 'cosine'
+) AS [v]
+ORDER BY [v].[Distance]
 ```
+
+Since at most `k` rows are transferred from each search, fusing them on the client is cheap.

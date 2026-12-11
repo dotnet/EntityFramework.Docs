@@ -1,8 +1,8 @@
-﻿---
+---
 title: Microsoft SQL Server Database Provider - Temporal Tables - EF Core
 description: Using SQL Server/Azure SQL temporal tables (aka system-versioned tables) with EF Core
 author: SamMonoRT
-ms.date: 02/11/2023
+ms.date: 12/10/2026
 uid: core/providers/sql-server/temporal-tables
 ---
 
@@ -284,7 +284,7 @@ Historical data for Rainbow Dash:
 ## Mapping period columns to CLR properties
 
 > [!NOTE]
-> This feature is being introduced in EF Core 11, which is currently in preview.
+> This feature was added in EF Core 11.
 
 By default, the period columns in a temporal table are mapped to [shadow properties](xref:core/modeling/shadow-properties) in the EF Core model, meaning they don't need to exist on your .NET entity type. Starting with EF Core 11, you can instead map period columns to regular CLR properties on your entity type, which allows you to access their values directly.
 
@@ -339,3 +339,29 @@ var history = context
         })
     .ToList();
 ```
+
+## Making period columns visible
+
+> [!NOTE]
+> This feature was added in EF Core 11.
+
+By default, EF Core creates the period columns as [hidden columns](/sql/relational-databases/tables/temporal/create), which means they aren't returned by `SELECT *` queries; they must be referenced explicitly by name. Starting with EF Core 11, you can make period columns visible by calling <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.TemporalPeriodPropertyBuilder.IsHidden*> with `false`:
+
+[!code-csharp[VisiblePeriodColumns](../../../../samples/core/SqlServer/TemporalTables/TemporalTablesSample.cs?name=VisiblePeriodColumns)]
+
+This creates the period columns without the `HIDDEN` keyword:
+
+```sql
+DECLARE @historyTableSchema nvarchar(max) = QUOTENAME(SCHEMA_NAME())
+EXEC(N'CREATE TABLE [Employees] (
+    [Id] int NOT NULL IDENTITY,
+    [Name] nvarchar(max) NULL,
+    [Position] nvarchar(max) NULL,
+    [PeriodStart] datetime2 GENERATED ALWAYS AS ROW START NOT NULL,
+    [PeriodEnd] datetime2 GENERATED ALWAYS AS ROW END NOT NULL,
+    CONSTRAINT [PK_Employees] PRIMARY KEY ([Id]),
+    PERIOD FOR SYSTEM_TIME([PeriodStart], [PeriodEnd])
+) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = ' + @historyTableSchema + N'.[EmployeesHistory]))');
+```
+
+Hidden period columns are generated with `GENERATED ALWAYS AS ROW START HIDDEN` (or `ROW END HIDDEN`) instead.

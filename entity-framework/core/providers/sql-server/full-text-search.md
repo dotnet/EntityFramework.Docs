@@ -2,7 +2,7 @@
 title: Microsoft SQL Server Database Provider - Full-Text Search - EF Core
 description: Using full-text search with the Entity Framework Core Microsoft SQL Server database provider
 author: SamMonoRT
-ms.date: 02/05/2026
+ms.date: 12/10/2026
 uid: core/providers/sql-server/full-text-search
 ---
 # Full-Text Search in the SQL Server EF Core Provider
@@ -154,92 +154,61 @@ For more information on `CONTAINS()` query syntax, see the [SQL Server CONTAINS 
 ## Full-text table-valued functions
 
 > [!NOTE]
-> Full-text table-valued functions are being introduced in EF Core 11.
+> Full-text table-valued functions were added in EF Core 11.
 
-While the predicates above are useful for filtering, they don't provide ranking information. SQL Server's table-valued functions [`FREETEXTTABLE()`](/sql/relational-databases/system-functions/freetexttable-transact-sql) and [`CONTAINSTABLE()`](/sql/relational-databases/system-functions/containstable-transact-sql) return both matching rows and a ranking score that indicates how well each row matches the search query.
+While the predicates above are useful for filtering, they don't provide ranking information. SQL Server's table-valued functions [`FREETEXTTABLE()`](/sql/relational-databases/system-functions/freetexttable-transact-sql) and [`CONTAINSTABLE()`](/sql/relational-databases/system-functions/containstable-transact-sql) return the full-text key of each matching row, along with a ranking score that indicates how well the row matches the search query.
 
 ### FreeTextTable()
 
-`FreeTextTable()` is the table-valued function version of `FreeText()`. It returns `FullTextSearchResult<TEntity>`, which includes both the entity and the ranking value:
+<xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.FreeTextTable*> is the table-valued function version of `FreeText()`. It returns <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1>, which contains the full-text <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1.Key> of the matching row and its <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1.Rank>. The results don't contain the entities themselves; to get them, join the results back to the table on the key:
 
-```csharp
-var results = await context.Articles
-    .Join(
-        context.Articles.FreeTextTable<Article, int>("veggies", topN: 10),
-        a => a.Id,
-        ftt => ftt.Key,
-        (a, ftt) => new { Article = a, ftt.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
+[!code-csharp[FreeTextTable](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTable)]
 
-foreach (var result in results)
-{
-    Console.WriteLine($"Article {result.Article.Id} with rank {result.Rank}");
-}
+This translates to:
+
+```sql
+SELECT [a].[Id], [a].[Contents], [a].[Title], [f].[RANK] AS [Rank]
+FROM [Articles] AS [a]
+INNER JOIN FREETEXTTABLE([Articles], *, @p, @p1) AS [f] ON [a].[Id] = [f].[KEY]
+ORDER BY [f].[RANK] DESC
 ```
 
-Note that you must provide the generic type parameters; `Article` corresponds to the entity type being searched, where `int` is the full-text search key specified when creating the index, and which is returned by `FREETEXTTABLE()`.
+Note that you must provide the generic type parameters: `Article` is the entity type being searched, and `int` is the type of the full-text key column specified when creating the index (via `UseKeyIndex()`), which is the value returned by `FREETEXTTABLE()`.
 
 The above automatically searches across all columns registered for full-text searching and returns the top 10 matches. You can also provide a specific column to search:
 
-```csharp
-var results = await context.Articles
-    .Join(
-        context.Articles.FreeTextTable<Article, int>("veggies", a => a.Contents),
-        a => a.Id,
-        ftt => ftt.Key,
-        (a, ftt) => new { Article = a, ftt.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
-```
+[!code-csharp[FreeTextTableColumn](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTableColumn)]
 
 ... or multiple columns:
 
-```csharp
-var results = await context.Articles
-    .FreeTextTable("veggies", a => new { a.Title, a.Contents })
-    .Select(r => new { Article = r.Value, Rank = r.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
+[!code-csharp[FreeTextTableColumns](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTableColumns)]
+
+This translates to:
+
+```sql
+SELECT [a].[Id], [a].[Contents], [a].[Title], [f].[RANK] AS [Rank]
+FROM [Articles] AS [a]
+INNER JOIN FREETEXTTABLE([Articles], ([Title], [Contents]), @p) AS [f] ON [a].[Id] = [f].[KEY]
+ORDER BY [f].[RANK] DESC
 ```
 
 ### ContainsTable()
 
-`ContainsTable()` is the table-valued function version of `Contains()`, supporting the same sophisticated search syntax while also providing ranking information:
+<xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.ContainsTable*> is the table-valued function version of `Contains()`, supporting the same sophisticated search syntax while also providing ranking information. It also returns <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1>, which you join back to the table:
 
-```csharp
-var results = await context.Articles
-    .Join(
-        context.Articles.ContainsTable<Article, int>( "veggies OR fruits"),
-        a => a.Id,
-        ftt => ftt.Key,
-        (a, ftt) => new { Article = a, ftt.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
-```
+[!code-csharp[ContainsTable](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=ContainsTable)]
 
 ### Limiting results
 
-Both table-valued functions support a `topN` parameter to limit the number of results:
+Both table-valued functions support a `topN` parameter to limit the number of results to the top-ranked matches:
 
-```csharp
-var results = await context.Articles
-    .FreeTextTable("veggies", a => a.Contents, topN: 10)
-    .Select(r => new { Article = r.Value, Rank = r.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
-```
+[!code-csharp[TopN](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=TopN)]
 
 ### Specifying a language
 
 Both table-valued functions support specifying a language term for linguistic matching:
 
-```csharp
-var results = await context.Articles
-    .FreeTextTable("veggies", a => a.Contents, languageTerm: "English")
-    .Select(r => new { Article = r.Value, Rank = r.Rank })
-    .ToListAsync();
-```
+[!code-csharp[LanguageTerm](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=LanguageTerm)]
 
 ## When to use predicates vs table-valued functions
 
@@ -247,7 +216,7 @@ Feature                           | Predicates (`FreeText()`, `Contains()`) | Ta
 --------------------------------- | --------------------------------------- | -------------------------------------------------------------
 Provides ranking                  | ❌ No                                   | ✅ Yes
 Performance for large result sets | Better for filtering                    | Better for ranking and sorting
-Combine with other entities       | Via joins                               | Built-in entity result
+Returns entities                  | ✅ Yes (filters the entity query)       | ❌ No (returns key and rank; join back to get entities)
 Use in `Where()` clause           | ✅ Yes                                  | ❌ No (use as a source)
 
 Use predicates when you simply need to filter results based on full-text search criteria. Use table-valued functions when you need ranking information to order results by relevance or display relevance scores to users.

@@ -25,6 +25,9 @@ If you don't want to expose a `DbSet` for one or more entities in the hierarchy,
 > [!TIP]
 > If you don't rely on [conventions](xref:core/modeling/index#built-in-conventions), you can specify the base type explicitly using `HasBaseType`. You can also use `.HasBaseType((Type)null)` to remove an entity type from the hierarchy.
 
+> [!TIP]
+> Starting with EF Core 11, [complex types](xref:core/modeling/complex-types), including complex types mapped to JSON columns, can be used with all the inheritance mapping strategies described on this page, including TPT and TPC. See [Complex types with entity inheritance](xref:core/modeling/complex-types#complex-types-with-entity-inheritance) for more information.
+
 ## Table-per-hierarchy and discriminator configuration
 
 By default, EF maps the inheritance using the *table-per-hierarchy* (TPH) pattern. TPH uses a single table to store the data for all types in the hierarchy, and a discriminator column is used to identify which type each row represents.

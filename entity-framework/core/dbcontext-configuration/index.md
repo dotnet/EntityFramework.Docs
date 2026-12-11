@@ -2,7 +2,7 @@
 title: DbContext Lifetime, Configuration, and Initialization - EF Core
 description: Patterns for creating and managing DbContext instances with or without dependency injection
 author: SamMonoRT
-ms.date: 11/24/2026
+ms.date: 12/10/2026
 uid: core/dbcontext-configuration/index
 ms.custom: sfi-ropc-nochange
 ---
@@ -495,6 +495,47 @@ For conflicting options, the last configuration wins. See [breaking changes in E
 
 > [!NOTE]
 > Configuring a different provider will not remove the previous provider configuration. This can lead to errors when creating the context. To completely replace the provider, you need to remove the context registration and re-add it, or create a new service collection.
+
+### Removing a DbContext registration
+
+> [!NOTE]
+> This feature was added in EF Core 11.
+
+<xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.RemoveDbContext*> removes the services registered for a context type, including its options, `ConfigureDbContext` configuration, and any factory or pool registrations. This is useful in integration tests where the application registers the context with one provider, but the tests need to use a different one:
+
+<!--
+        services.RemoveDbContext<BlogContext>();
+
+        services.AddDbContext<BlogContext>(options =>
+            options.UseInMemoryDatabase("RemoveDbContextExample"));
+-->
+[!code-csharp[RemoveDbContext](../../../samples/core/Miscellaneous/ConfiguringDbContext/ConfigureDbContextSample.cs?name=RemoveDbContext)]
+
+Pass `removeConfigurationOnly: true` to remove only the configuration registered by `AddDbContext` and `ConfigureDbContext`, while keeping the context itself registered. New configuration can then be added with `ConfigureDbContext`:
+
+<!--
+        services.RemoveDbContext<BlogContext>(removeConfigurationOnly: true);
+
+        services.ConfigureDbContext<BlogContext>(options =>
+            options.UseInMemoryDatabase("RemoveDbContextConfigurationOnlyExample"));
+-->
+[!code-csharp[RemoveDbContextConfigurationOnly](../../../samples/core/Miscellaneous/ConfiguringDbContext/ConfigureDbContextSample.cs?name=RemoveDbContextConfigurationOnly)]
+
+### Pooled DbContext factory with ConfigureDbContext
+
+Starting with EF Core 11, <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory*> has an overload that doesn't take an options configuration delegate. This allows all the configuration for a pooled context factory to be provided separately using `ConfigureDbContext`:
+
+<!--
+        var services = new ServiceCollection();
+
+        services.AddPooledDbContextFactory<BlogContext>();
+
+        services.ConfigureDbContext<BlogContext>(options =>
+            options.UseInMemoryDatabase("PooledFactoryExample"));
+-->
+[!code-csharp[PooledFactoryWithConfigureDbContext](../../../samples/core/Miscellaneous/ConfiguringDbContext/ConfigureDbContextSample.cs?name=PooledFactoryWithConfigureDbContext)]
+
+See [DbContext pooling](xref:core/performance/advanced-performance-topics#dbcontext-pooling) for more information about pooling.
 
 <!-- See also [Using Dependency Injection](TODO) for advanced dependency injection configuration with EF Core. -->
 

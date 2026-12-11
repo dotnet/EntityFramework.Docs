@@ -2,7 +2,7 @@
 title: Accessing Tracked Entities - EF Core
 description: Using EntityEntry, DbContext.Entries, and DbSet.Local to access tracked entities
 author: SamMonoRT
-ms.date: 12/30/2020
+ms.date: 12/10/2026
 uid: core/change-tracking/entity-entries
 ---
 
@@ -12,6 +12,7 @@ There are four main APIs for accessing entities tracked by a <xref:Microsoft.Ent
 
 - <xref:Microsoft.EntityFrameworkCore.DbContext.Entry*?displayProperty=nameWithType> returns an <xref:Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1> instance for a given entity instance.
 - <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.Entries*?displayProperty=nameWithType> returns <xref:Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1> instances for all tracked entities, or for all tracked entities of a given type.
+- <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType> returns <xref:Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1> instances for tracked entities in specific states, without detecting changes first.
 - <xref:Microsoft.EntityFrameworkCore.DbContext.Find*?displayProperty=nameWithType>, <xref:Microsoft.EntityFrameworkCore.DbContext.FindAsync*?displayProperty=nameWithType>, <xref:Microsoft.EntityFrameworkCore.DbSet`1.Find*?displayProperty=nameWithType>, and <xref:Microsoft.EntityFrameworkCore.DbSet`1.FindAsync*?displayProperty=nameWithType> find a single entity by primary key, first looking in tracked entities, and then querying the database if needed.
 - <xref:Microsoft.EntityFrameworkCore.DbSet`1.Local?displayProperty=nameWithType> returns actual entities (not EntityEntry instances) for entities of the entity type represented by the DbSet.
 
@@ -448,6 +449,41 @@ Then this interface can be used to work with the key of any tracked entity in a 
         }
 -->
 [!code-csharp[Using_ChangeTracker_Entries_to_access_all_tracked_entities_1c](../../../samples/core/ChangeTracking/AccessingTrackedEntities/Samples.cs?name=Using_ChangeTracker_Entries_to_access_all_tracked_entities_1c)]
+
+### Getting entries in specific states
+
+> [!NOTE]
+> This feature was added in EF Core 11.
+
+<xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType> returns entries only for entities in the given states. Pass `true` for each of the `added`, `modified`, `deleted`, and `unchanged` parameters to include entities in that state; all of these parameters default to `false`. A generic overload, `GetEntriesForState<TEntity>`, also filters by type in the same way as `Entries<TEntity>`.
+
+Unlike `Entries`, `GetEntriesForState` does not call [DetectChanges](xref:core/change-tracking/change-detection), and so returns entries based on the states currently known to the change tracker. This makes it cheaper to call when many entities are tracked, but changes made directly to entity properties won't be reflected until changes are detected. Call <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.DetectChanges?displayProperty=nameWithType> explicitly first if the results must include such changes. For example:
+
+<!--
+        blogs[0].Posts[0].Title = "Announcing EF Core 5.0";
+        context.Add(new Post { Title = "What's new in EF Core 11", Content = "..." });
+
+        foreach (var entityEntry in context.ChangeTracker.GetEntriesForState<Post>(added: true, modified: true))
+        {
+            Console.WriteLine($"Before DetectChanges: '{entityEntry.Entity.Title}' is {entityEntry.State}");
+        }
+
+        context.ChangeTracker.DetectChanges();
+
+        foreach (var entityEntry in context.ChangeTracker.GetEntriesForState<Post>(added: true, modified: true))
+        {
+            Console.WriteLine($"After DetectChanges: '{entityEntry.Entity.Title}' is {entityEntry.State}");
+        }
+-->
+[!code-csharp[Using_ChangeTracker_GetEntriesForState_1](../../../samples/core/ChangeTracking/AccessingTrackedEntities/Samples.cs?name=Using_ChangeTracker_GetEntriesForState_1)]
+
+The output shows that the modified post is only returned after changes have been detected, while the post that was explicitly added with `Add` is returned both times:
+
+```output
+Before DetectChanges: 'What's new in EF Core 11' is Added
+After DetectChanges: 'What's new in EF Core 11' is Added
+After DetectChanges: 'Announcing EF Core 5.0' is Modified
+```
 
 ## Using DbSet.Local to query tracked entities
 

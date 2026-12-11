@@ -2,7 +2,7 @@
 title: Querying - Azure Cosmos DB Provider - EF Core
 description: Querying with the Azure Cosmos DB EF Core Provider
 author: SamMonoRT
-ms.date: 08/03/2026
+ms.date: 12/10/2026
 uid: core/providers/cosmos/querying
 ---
 # Querying with the EF Core Azure Cosmos DB Provider
@@ -256,6 +256,35 @@ If silently skipping undefined results is not the desired behavior, wrap the pro
 var results = await context.Entities
     .Select(x => new { x.Associate!.NestedAssociate!.Id })
     .ToListAsync();
+```
+
+## Casts and conversions
+
+Starting with EF Core 11, numeric casts and string concatenation with non-string values can be translated to Azure Cosmos DB SQL. Since Azure Cosmos DB doesn't distinguish between integer and floating-point numbers, a numeric cast such as `(double)p.Quantity` is translated by simply removing the cast; this allows using casts in arithmetic expressions that are evaluated on the server:
+
+[!code-csharp[NumericCasts](../../../../samples/core/Cosmos/Querying/CastsSample.cs?name=NumericCasts)]
+
+This is translated to the following SQL:
+
+```sql
+SELECT VALUE c
+FROM root c
+WHERE ((c["Quantity"] / 4) = 2.5)
+```
+
+> [!WARNING]
+> Since numeric casts are removed, narrowing casts don't truncate values on the server. For example, `(int)p.Price == 3` is translated to `c["Price"] = 3`, so a document with a `Price` of `3.5` doesn't match, unlike in .NET. Use <xref:System.Math.Floor*?displayProperty=nameWithType> or <xref:System.Math.Truncate*?displayProperty=nameWithType> instead of narrowing casts when you need to discard the fractional part.
+
+When a string is concatenated with a non-string value using the `+` operator, the non-string value is converted using the [ToString](/azure/cosmos-db/nosql/query/tostring) function:
+
+[!code-csharp[StringConcatenation](../../../../samples/core/Cosmos/Querying/CastsSample.cs?name=StringConcatenation)]
+
+This is translated to the following SQL:
+
+```sql
+SELECT VALUE (c["Code"] || ToString(c["Quantity"]))
+FROM root c
+WHERE (("Qty: " || ToString(c["Quantity"])) = "Qty: 10")
 ```
 
 ## Function mappings
