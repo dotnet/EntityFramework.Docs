@@ -2,7 +2,7 @@
 title: Accessing Tracked Entities - EF Core
 description: Using EntityEntry, DbContext.Entries, and DbSet.Local to access tracked entities
 author: SamMonoRT
-ms.date: 12/30/2020
+ms.date: 12/10/2026
 uid: core/change-tracking/entity-entries
 ---
 
@@ -12,6 +12,7 @@ There are four main APIs for accessing entities tracked by a <xref:Microsoft.Ent
 
 - <xref:Microsoft.EntityFrameworkCore.DbContext.Entry*?displayProperty=nameWithType> returns an <xref:Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1> instance for a given entity instance.
 - <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.Entries*?displayProperty=nameWithType> returns <xref:Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1> instances for all tracked entities, or for all tracked entities of a given type.
+- <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType> returns <xref:Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1> instances for tracked entities in specific states, without detecting changes first.
 - <xref:Microsoft.EntityFrameworkCore.DbContext.Find*?displayProperty=nameWithType>, <xref:Microsoft.EntityFrameworkCore.DbContext.FindAsync*?displayProperty=nameWithType>, <xref:Microsoft.EntityFrameworkCore.DbSet`1.Find*?displayProperty=nameWithType>, and <xref:Microsoft.EntityFrameworkCore.DbSet`1.FindAsync*?displayProperty=nameWithType> find a single entity by primary key, first looking in tracked entities, and then querying the database if needed.
 - <xref:Microsoft.EntityFrameworkCore.DbSet`1.Local?displayProperty=nameWithType> returns actual entities (not EntityEntry instances) for entities of the entity type represented by the DbSet.
 
@@ -448,6 +449,8 @@ Then this interface can be used to work with the key of any tracked entity in a 
         }
 -->
 [!code-csharp[Using_ChangeTracker_Entries_to_access_all_tracked_entities_1c](../../../samples/core/ChangeTracking/AccessingTrackedEntities/Samples.cs?name=Using_ChangeTracker_Entries_to_access_all_tracked_entities_1c)]
+
+For a more efficient way to retrieve entries in specific states without automatically detecting changes, see [Getting entries in specific states](xref:core/performance/advanced-performance-topics#getting-entries-in-specific-states).
 
 ## Using DbSet.Local to query tracked entities
 

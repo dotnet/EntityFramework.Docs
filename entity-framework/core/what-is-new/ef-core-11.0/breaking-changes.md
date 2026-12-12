@@ -2,7 +2,7 @@
 title: Breaking changes in EF Core 11 (EF11) - EF Core
 description: List of breaking changes introduced in Entity Framework Core 11 (EF11)
 author: SamMonoRT
-ms.date: 07/02/2026
+ms.date: 12/10/2026
 uid: core/what-is-new/ef-core-11.0/breaking-changes
 ---
 
@@ -241,17 +241,17 @@ EF Core used `Newtonsoft.Json` (via `JObject`) internally for all document seria
 
 #### New behavior
 
-Starting with EF Core 11, the `__jObject` shadow property no longer exists. EF Core now uses `System.Text.Json` (`Utf8JsonReader`/`Utf8JsonWriter`) for document serialization and deserialization, and no longer depends on `Newtonsoft.Json`.
+Starting with EF Core 11, the `__jObject` shadow property no longer exists. EF Core now uses <xref:System.Text.Json> for document serialization and deserialization. The Azure Cosmos DB provider package in 11.0.0 still references `Newtonsoft.Json`.
 
 Accessing the `"__jObject"` property will throw an `InvalidOperationException`.
 
 #### Why
 
-The `JObject`-based approach required a dependency on `Newtonsoft.Json` and limited performance improvements. Switching to `System.Text.Json` aligns EF Core Cosmos with the rest of the .NET ecosystem and enables significant performance gains in the materializer.
+Switching from the `JObject`-based approach to <xref:System.Text.Json> improves materialization performance.
 
 #### Mitigations
 
-To access the raw JSON document, use the `CosmosClient` directly instead of relying on `__jObject`:
+To access the raw JSON document, use <xref:Microsoft.EntityFrameworkCore.CosmosDatabaseFacadeExtensions.GetCosmosClient*> instead of relying on `__jObject`:
 
 ```csharp
 var cosmosClient = context.Database.GetCosmosClient();
@@ -441,15 +441,21 @@ Vector columns can be very large, containing hundreds or thousands of floating-p
 
 #### Mitigations
 
-> [!NOTE]
-> A mechanism for opting vector properties back into automatic loading will be introduced later in the EF Core 11 release.
-
 If you need to read back vector values, use an explicit projection:
 
 ```csharp
 var embeddings = await context.Blogs
     .Select(b => new { b.Id, b.Embedding })
     .ToListAsync();
+```
+
+Alternatively, opt a specific vector property back into automatic loading by setting <xref:Microsoft.EntityFrameworkCore.Metadata.IMutableProperty.IsAutoLoaded> in your model configuration:
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Blog>().Property(b => b.Embedding).Metadata.IsAutoLoaded = true;
+}
 ```
 
 <a name="cosmos-empty-collections"></a>
@@ -930,11 +936,11 @@ Previously, `SQLitePCLRaw.bundle_e_sqlite3` included native SQLite builds for Un
 
 ##### New behavior
 
-Starting with `SQLitePCLRaw.bundle_e_sqlite3` 2.1.12 (referenced by `Microsoft.Data.Sqlite` 11.0), native builds for UWP and classic Xamarin are no longer included. Applications targeting these platforms can no longer use the bundled native SQLite library.
+`Microsoft.Data.Sqlite` 11.0 references `SQLitePCLRaw.bundle_e_sqlite3` 3.0, which doesn't include native builds for UWP and classic Xamarin. Applications targeting these platforms can no longer use the bundled native SQLite library.
 
 ##### Why
 
-[SQLite 3.53.0](https://sqlite.org/releaselog/3_53_0.html) (shipped by `SQLitePCLRaw.bundle_e_sqlite3` 2.1.12) no longer supports UWP and classic Xamarin. The SQLitePCLRaw maintainer dropped these builds in order to keep up with newer upstream SQLite releases.
+[SQLite 3.53.0](https://sqlite.org/releaselog/3_53_0.html) and later, shipped by current `SQLitePCLRaw.bundle_e_sqlite3` versions, no longer support UWP and classic Xamarin. The SQLitePCLRaw maintainer dropped these builds in order to keep up with newer upstream SQLite releases.
 
 ##### Mitigations
 

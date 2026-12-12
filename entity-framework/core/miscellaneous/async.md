@@ -2,7 +2,7 @@
 title: Asynchronous Programming - EF Core
 description: Querying and saving data asynchronously with Entity Framework Core
 author: SamMonoRT
-ms.date: 10/1/2021
+ms.date: 12/10/2026
 uid: core/miscellaneous/async
 ---
 # Asynchronous Programming
@@ -54,3 +54,15 @@ await foreach (var blog in blogs)
 
 > [!NOTE]
 > LINQ operators over <xref:System.Collections.Generic.IAsyncEnumerable`1> are being introduced in .NET 10. When using an older version of .NET, reference the [`System.Linq.Async` package](https://www.nuget.org/packages/System.Linq.Async).
+
+### AsAsyncEnumerable versus ToAsyncEnumerable
+
+.NET 10 also introduced <xref:System.Linq.AsyncEnumerable.ToAsyncEnumerable*?displayProperty=nameWithType>, which converts any <xref:System.Collections.Generic.IEnumerable`1> to an <xref:System.Collections.Generic.IAsyncEnumerable`1>. Since <xref:System.Linq.IQueryable`1> implements `IEnumerable<T>`, this method can also be called on an EF Core query; however, doing so enumerates the query **synchronously**, blocking the thread while database I/O is performed. Always use <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AsAsyncEnumerable*> to execute EF Core queries asynchronously.
+
+Starting with EF Core 11, an analyzer reports warning EF1004 when `ToAsyncEnumerable` is called on an `IQueryable`:
+
+```output
+warning EF1004: Calling 'ToAsyncEnumerable' on an 'IQueryable' iterates the source synchronously. Use 'AsAsyncEnumerable' instead to iterate the database query asynchronously, or suppress this warning if the 'IQueryable' is not an EF Core query.
+```
+
+If the `IQueryable` isn't an EF Core query (for example, an in-memory collection converted with `AsQueryable`), the warning can be suppressed.

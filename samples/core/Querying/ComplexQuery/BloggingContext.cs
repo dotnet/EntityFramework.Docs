@@ -75,13 +75,15 @@ public class BloggingContext : DbContext
             .HasData(
                 new Person { PersonId = 1, Name = "Dotnet Blog Admin", PhotoId = 1 },
                 new Person { PersonId = 2, Name = "Phileas Fogg", PhotoId = 2 },
-                new Person { PersonId = 3, Name = "Jane Doe", PhotoId = 3 });
+                new Person { PersonId = 3, Name = "Jane Doe", PhotoId = 3 },
+                new Person { PersonId = 4, Name = "John Smith" });
 
         modelBuilder.Entity<PersonPhoto>()
             .HasData(
                 new PersonPhoto { PersonPhotoId = 1, Caption = "SN", Photo = new byte[] { 0x00, 0x01 } },
                 new PersonPhoto { PersonPhotoId = 2, Caption = "PF", Photo = new byte[] { 0x01, 0x02, 0x03 } },
-                new PersonPhoto { PersonPhotoId = 3, Caption = "JD", Photo = new byte[] { 0x01, 0x01, 0x01 } });
+                new PersonPhoto { PersonPhotoId = 3, Caption = "JD", Photo = new byte[] { 0x01, 0x01, 0x01 } },
+                new PersonPhoto { PersonPhotoId = 4, Caption = "Unassigned", Photo = new byte[0] });
 
         modelBuilder.Entity<Tag>()
             .HasData(

@@ -2,7 +2,7 @@
 title: What's New in EF Core 11
 description: Overview of new features in EF Core 11
 author: SamMonoRT
-ms.date: 08/03/2026
+ms.date: 12/10/2026
 uid: core/what-is-new/ef-core-11.0/whatsnew
 ---
 
@@ -78,13 +78,16 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 
 This enhancement removes a significant limitation when modeling complex domain hierarchies, allowing you to combine the flexibility of TPT/TPC inheritance with the power of complex types and JSON columns.
 
-For more information on inheritance mapping strategies, see [Inheritance](xref:core/modeling/inheritance).
+> [!NOTE]
+> In EF Core 11.0, querying a TPC hierarchy fails when a complex property mapped to JSON is declared on an abstract base type; map that complex property to columns instead. See [issue #39814](https://github.com/dotnet/efcore/issues/39814).
+
+For more information, see [Complex types with TPT and TPC inheritance](xref:core/modeling/complex-types#complex-types-with-entity-inheritance) and [Inheritance](xref:core/modeling/inheritance).
 
 <a name="complex-types-cosmos"></a>
 
 ### Complex types in Azure Cosmos DB
 
-Complex types are now fully supported in the Azure Cosmos DB provider, embedded as nested JSON objects or arrays. For more information, [see the Cosmos DB section below](#cosmos-complex-types).
+The Azure Cosmos DB provider also supports [mapping complex types to embedded JSON](#cosmos-complex-types).
 
 <a name="complex-types-property-chaining"></a>
 
@@ -221,19 +224,91 @@ ORDER BY [b].[BlogId]
 
 Both optimizations can have a significant positive impact on query performance, especially when multiple reference navigations are included. A simple, common split query scenario showed a **29% improvement in querying performance**, as the database no longer has to perform the to-one join; single queries are also significantly improved by the removal of the ORDER BY, even if a bit less: one scenario showed a **22% improvement**.
 
-More details on the benchmark are available [here](https://github.com/dotnet/efcore/issues/29182#issuecomment-4231140289), and as always, actual performance in your application will vary based on your schema, data and a variety of other factors.
+For more information on split queries, see [Single vs. split queries](xref:core/querying/single-split-queries). More details on the benchmark are available [here](https://github.com/dotnet/efcore/issues/29182#issuecomment-4231140289), and as always, actual performance in your application will vary based on your schema, data and a variety of other factors.
 
 <a name="linq-groupby-enhancements"></a>
 
 ### GroupBy enhancements
 
-EF Core 11 improves the translation and materialization of `GroupBy` queries. Queries can now compose navigation access and joins over a per-group top result, and aggregates over reference navigations are translated using joins before grouping rather than correlated subqueries. Left-joined non-entity projections, including anonymous types and DTOs, are also correctly materialized through joins and grouping. For more information, see [#38479](https://github.com/dotnet/efcore/pull/38479), [#38499](https://github.com/dotnet/efcore/pull/38499), [#38555](https://github.com/dotnet/efcore/pull/38555), [#38577](https://github.com/dotnet/efcore/pull/38577), [#38668](https://github.com/dotnet/efcore/pull/38668), and [#38687](https://github.com/dotnet/efcore/pull/38687).
+EF Core 11 improves the translation of `GroupBy` queries:
+
+* Queries can now keep composing after reducing each group to a single row with `First`/`Single`/`Last`, for example by accessing a navigation on the per-group top row:
+
+  ```csharp
+  var topOrders = await context.Orders
+      .GroupBy(o => o.CustomerId)
+      .Select(g => g.OrderByDescending(o => o.Amount).First())
+      .Select(o => new { o.Customer.Name, o.Amount })
+      .ToListAsync();
+  ```
+
+* Aggregates over reference navigations, such as `g.Max(o => o.Customer.Region)`, are translated with a single join before grouping, rather than with a correlated subquery that re-scans the table for every group:
+
+  ```sql
+  SELECT [o].[EmployeeId] AS [Key], MAX([c].[Region]) AS [TopRegion]
+  FROM [Orders] AS [o]
+  INNER JOIN [Customers] AS [c] ON [o].[CustomerId] = [c].[Id]
+  GROUP BY [o].[EmployeeId]
+  ```
+
+For more information, see [Top row per group](xref:core/querying/complex-query-operators#top-row-per-group).
+
+<a name="linq-subquery-reuse"></a>
+
+### Reuse of single-result subqueries
+
+When a projection reads several members of the same projected `First`/`FirstOrDefault`/`Single`/`Last` result, EF Core 11 now fetches those members through a single join instead of a separate subquery for each member:
+
+```csharp
+var customers = await context.Customers
+    .Select(c => new { c.Name, FirstOrder = c.Orders.OrderBy(o => o.Id).FirstOrDefault() })
+    .Select(x => new { x.Name, x.FirstOrder!.Id, x.FirstOrder.Status })
+    .ToListAsync();
+```
+
+```sql
+SELECT [c].[Name], [o1].[Id], [o1].[Status]
+FROM [Customers] AS [c]
+LEFT JOIN (
+    SELECT [o0].[Id], [o0].[Status], [o0].[CustomerId0]
+    FROM (
+        SELECT [o].[Id], [o].[Status], [o].[CustomerId] AS [CustomerId0], ROW_NUMBER() OVER(PARTITION BY [o].[CustomerId] ORDER BY [o].[Id]) AS [row]
+        FROM [Orders] AS [o]
+    ) AS [o0]
+    WHERE [o0].[row] <= 1
+) AS [o1] ON [c].[Id] = [o1].[CustomerId0]
+```
+
+<a name="linq-collection-predicates"></a>
+
+### New collection predicate translations
+
+EF Core 11 translates <xref:System.Collections.Generic.List`1.Exists*?displayProperty=nameWithType> to SQL, in the same way as `Any` with a predicate:
+
+```csharp
+var blogs = await context.Blogs
+    .Where(b => b.Posts.Exists(p => p.Title.Contains("EF")))
+    .ToListAsync();
+```
+
+In addition, checking whether a `byte[]` property is non-empty with `Any()` is now translated, to `DATALENGTH([b].[Data]) > 0` on SQL Server and `length("b"."Data") > 0` on SQLite.
+
+For more information, see [Collection predicates](xref:core/querying/complex-query-operators#collection-predicates).
+
+<a name="linq-null-sql"></a>
+
+### More compact SQL for null handling
+
+EF Core 11 generates simpler SQL for some common conditional expressions:
+
+* A conditional that returns `null` when a value equals a constant is translated to `NULLIF`. For example, `o.Status == 0 ? null : o.Status` now generates `NULLIF([o].[Status], 0)` instead of a `CASE` expression.
+* A conditional that only replicates SQL's native null propagation, such as `o.Date != null ? o.Date : null`, is now simplified to just `[o].[Date]`.
 
 <a name="linq-fulljoin"></a>
 
 ### Support for the new .NET 11 `FullJoin` operator
 
-.NET 11 adds first-class LINQ support for `FullJoin`, which keeps rows from both input collections and matches them when keys are equal. EF Core 11 translates this operator to `FULL JOIN` on relational databases:
+.NET 11 adds the <xref:System.Linq.Queryable.FullJoin*?displayProperty=nameWithType> LINQ operator, which keeps rows from both input collections and matches them when keys are equal. EF Core 11 translates this operator to `FULL JOIN` on relational databases:
 
 ```csharp
 var results = await context.Customers
@@ -252,6 +327,8 @@ SELECT [c].[Id], [c].[Name], [o].[Id], [o].[CustomerId], [o].[OrderDate]
 FROM [Customers] AS [c]
 FULL JOIN [Orders] AS [o] ON [c].[Id] = [o].[CustomerId]
 ```
+
+Either side of a result row can be `null` when it has no match on the other side. For more information, see [Full join](xref:core/querying/complex-query-operators#full-join).
 
 <a name="linq-strip-noop-casts"></a>
 
@@ -281,7 +358,7 @@ This allows the database to use any index defined on the column, which can signi
 
 ### MaxBy and MinBy
 
-EF Core now supports translating the LINQ `MaxByAsync` and `MinByAsync` methods (and their sync counterparts). These methods allow you to find the element with the maximum or minimum value for a given key selector, rather than just the maximum or minimum value itself.
+EF Core now supports translating the LINQ <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MaxByAsync*> and <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MinByAsync*> methods (and their sync counterparts). These methods allow you to find the element with the maximum or minimum value for a given key selector, rather than just the maximum or minimum value itself.
 
 For example, to find the blog with the most posts:
 
@@ -300,11 +377,11 @@ ORDER BY (
     WHERE [b].[Id] = [p].[BlogId]) DESC
 ```
 
-Similarly, `MinByAsync` orders ascending and returns the element with the minimum value for the key selector.
+Similarly, `MinByAsync` orders ascending and returns the element with the minimum value for the key selector. For more information, see [Complex query operators](xref:core/querying/complex-query-operators).
 
 ### EF.Functions.JsonPathExists()
 
-EF Core 11 introduces `EF.Functions.JsonPathExists()`, which checks whether a given JSON path exists in a JSON document. On SQL Server, this translates to the [`JSON_PATH_EXISTS`](/sql/t-sql/functions/json-path-exists-transact-sql) function (available since SQL Server 2022).
+EF Core 11 introduces <xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*?displayProperty=nameWithType>, which checks whether a given JSON path exists in a JSON document. On SQL Server, this translates to the [`JSON_PATH_EXISTS`](/sql/t-sql/functions/json-path-exists-transact-sql) function (available since SQL Server 2022).
 
 The following query filters blogs to those whose JSON data contains an `OptionalInt` property:
 
@@ -333,36 +410,9 @@ For the full `JSON_PATH_EXISTS` SQL Server documentation, see [`JSON_PATH_EXISTS
 ### VECTOR_SEARCH() and vector indexes
 
 > [!WARNING]
-> `VECTOR_SEARCH()` and vector indexes are currently experimental features in SQL Server and are subject to change. The APIs in EF Core for these features are also subject to change.
+> Not all SQL Server editions and versions support [`VECTOR_SEARCH()`](/sql/t-sql/functions/vector-search-transact-sql).
 
-In EF Core 10, we introduced translation for `EF.Functions.VectorDistance()`, which is a scalar function that computes the distance between two vectors. This function can be used in LINQ queries for vector similarity search, allowing you to find the most similar embeddings to a given embedding. However, `VectorDistance()` computes an _exact_ distance between the given vectors.
-
-When querying large datasets, SQL Server 2025 also supports performing _approximate_ search over a [vector index](/sql/t-sql/statements/create-vector-index-transact-sql), which provides much better performance at the expense of returning items that are approximately similar - rather than exactly similar - to the query. EF 11 now supports creating vector indexes through migrations:
-
-```csharp
-protected override void OnModelCreating(ModelBuilder modelBuilder)
-{
-    modelBuilder.Entity<Blog>()
-        .HasVectorIndex(b => b.Embedding, "cosine");
-}
-```
-
-Once you have a vector index, you can use the `VectorSearch()` extension method on your `DbSet`, and chain `Take()` and `WithApproximate()` to perform an approximate search:
-
-```csharp
-var blogs = await context.Blogs
-    .VectorSearch(b => b.Embedding, embedding, "cosine")
-    .OrderBy(r => r.Distance)
-    .Take(5)
-    .WithApproximate()
-    .ToListAsync();
-```
-
-This translates to the SQL Server [`VECTOR_SEARCH()`](/sql/t-sql/functions/vector-search-transact-sql) table-valued function. `Take()` specifies the number of results to return, and `WithApproximate()` instructs SQL Server to use the vector index for approximate nearest neighbor (ANN) search, adding `WITH APPROXIMATE` to the SQL `TOP` clause. Without `WithApproximate()`, an exact k-nearest neighbor (kNN) search is performed instead.
-
-`VectorSearch()` returns `VectorSearchResult<TEntity>`, allowing you to access the distance alongside the entity.
-
-For more information, see the [full documentation on vector search](xref:core/providers/sql-server/vector-search).
+EF Core 11 supports creating vector indexes in migrations with <xref:Microsoft.EntityFrameworkCore.SqlServerEntityTypeBuilderExtensions.HasVectorIndex*> and querying similar vectors with <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.VectorSearch*>. Combine the latter with <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.WithApproximate*> for approximate nearest neighbor searches that use the vector index. These APIs are experimental (`EF9105`). See [Vector search](xref:core/providers/sql-server/vector-search) for examples.
 
 <a name="sqlserver-vector-not-auto-loaded"></a>
 
@@ -381,7 +431,7 @@ var embeddings = await context.Blogs
     .ToListAsync();
 ```
 
-Vector properties can still be used in `WHERE` and `ORDER BY` clauses—including with `VectorDistance()` and `VectorSearch()`—and EF will correctly include them in the SQL, just not in the entity projection.
+Vector properties can still be used in `WHERE` and `ORDER BY` clauses—including with `VectorDistance()` and `VectorSearch()`—and EF will correctly include them in the SQL, just not in the entity projection. To load a specific vector property with its entity, set <xref:Microsoft.EntityFrameworkCore.Metadata.IMutableProperty.IsAutoLoaded> to `true`; see [Loading vector properties](xref:core/providers/sql-server/vector-search#loading-vector-properties).
 
 This optimization can have a dramatic impact on application speed: a minimal benchmark showed an almost 9x (that's nine-fold) increase in performance, and that's while running against a local database. The optimization is even more impactful as latency to the database grows: when executing against a remote Azure SQL database, an improvement of around 22x was observed. More details on the benchmark are available [here](https://github.com/dotnet/efcore/issues/37279#issuecomment-4232243062), and as always, actual performance in your application will vary based on your entity, vector properties and latency.
 
@@ -416,70 +466,13 @@ Previously, full-text catalog and index creation had to be managed manually by a
 
 #### Full-text search table-valued functions
 
-EF Core has long provided support for SQL Server's full-text search predicates `FREETEXT()` and `CONTAINS()`, via `EF.Functions.FreeText()` and `EF.Functions.Contains()`. These predicates can be used in LINQ `Where()` clauses to filter results based on search criteria.
-
-However, SQL Server also has table-valued function versions of these functions, [`FREETEXTTABLE()`](/sql/relational-databases/system-functions/freetexttable-transact-sql) and [`CONTAINSTABLE()`](/sql/relational-databases/system-functions/containstable-transact-sql), which also return a ranking score along with the results, providing additional flexibility over the predicate versions. EF 11 now supports these table-valued functions:
-
-```csharp
-// Using FreeTextTable with a search query
-var results = await context.Blogs
-    .FreeTextTable("John", b => b.FullName)
-    .Select(r => new { Blog = r.Value, Rank = r.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
-
-// Using ContainsTable with a search query
-var results = await context.Blogs
-    .ContainsTable("John", b => b.FullName)
-    .Select(r => new { Blog = r.Value, Rank = r.Rank })
-    .OrderByDescending(r => r.Rank)
-    .ToListAsync();
-```
-
-Both methods return `FullTextSearchResult<TEntity>`, giving you access to both the entity and the ranking value from SQL Server's full-text engine. This allows for more sophisticated result ordering and filtering based on relevance scores.
-
-For more information, see the [full documentation on full-text search](xref:core/providers/sql-server/full-text-search).
+Unlike the full-text search predicates, the new <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.FreeTextTable*> and <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.ContainsTable*> methods return the key and relevance rank of each matching row. To materialize entities with their ranks, join the results back to the table on the key. See [Full-text search](xref:core/providers/sql-server/full-text-search) for examples.
 
 <a name="sqlserver-hybrid-search"></a>
 
 #### Hybrid search
 
-SQL Server vector search can be combined with full-text table-valued functions to implement _hybrid search_: full-text search finds exact linguistic matches, vector search finds semantically similar results, and the two rankings are merged. EF Core 11's `FullJoin` support makes this pattern more complete, since highly-ranked rows from either side can contribute to the final results:
-
-```csharp
-var results = await context.Articles
-    .FreeTextTable<Article, int>(textualQuery, topN: k)
-    .Join(
-        context.Articles,
-        fts => fts.Key,
-        a => a.Id,
-        (fts, a) => new { Article = a, fts.Rank })
-    .FullJoin(
-        context.Articles.VectorSearch(a => a.Embedding, queryEmbedding, "cosine")
-            .OrderBy(r => r.Distance)
-            .Take(k)
-            .WithApproximate(),
-        fts => fts.Article.Id,
-        vs => vs.Value.Id,
-        (fts, vs) => new
-        {
-            Article = fts != null ? fts.Article : vs.Value,
-            FullTextRank = fts == null ? null : (int?)fts.Rank,
-            VectorDistance = vs == null ? null : (double?)vs.Distance
-        })
-    .Select(x => new
-    {
-        x.Article,
-        RrfScore = (x.FullTextRank == null ? 0.0 : 1.0 / (k + x.FullTextRank.Value))
-            + (x.VectorDistance == null ? 0.0 : 1.0 / (k + x.VectorDistance.Value))
-    })
-    .OrderByDescending(x => x.RrfScore)
-    .Take(10)
-    .Select(x => x.Article)
-    .ToListAsync();
-```
-
-For more information, see the [SQL Server vector search documentation](xref:core/providers/sql-server/vector-search#hybrid-search).
+With EF Core 11, both vector and ranked full-text searches can be expressed in LINQ. Combine their results to find both semantic and keyword matches. The [hybrid search example](xref:core/providers/sql-server/vector-search#hybrid-search) shows how to combine the rankings with reciprocal rank fusion.
 
 <a name="sql-server-json-contains"></a>
 
@@ -529,7 +522,10 @@ WHERE JSON_CONTAINS([b].[Tags], 'ef-core') = 1
 
 #### EF.Functions.JsonContains()
 
-In the section above, EF Core automatically translates LINQ `Contains` queries over primitive collections to use the SQL Server `JSON_CONTAINS` function. In some cases, however, you may want to directly invoke `JSON_CONTAINS` yourself, for example to search for a value at a specific path, or to specify a search mode. For these cases, EF Core 11 introduces `EF.Functions.JsonContains()`.
+In the section above, EF Core automatically translates LINQ `Contains` queries over primitive collections to use the SQL Server `JSON_CONTAINS` function. In some cases, however, you may want to directly invoke `JSON_CONTAINS` yourself, for example to search for a value at a specific path, or to specify a search mode. For these cases, EF Core 11 introduces <xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.JsonContains*?displayProperty=nameWithType>.
+
+> [!NOTE]
+> `EF.Functions.JsonContains()` is experimental and produces the `EF9106` diagnostic, which you must suppress to use it (for example, with `#pragma warning disable EF9106`).
 
 The following query checks whether a blog's JSON data contains a specific value at a given path:
 
@@ -618,6 +614,32 @@ Period properties remain configured with `ValueGenerated.OnAddOrUpdate`, so thei
 
 For more information, see the [full documentation on temporal tables](xref:core/providers/sql-server/temporal-tables#mapping-period-columns-to-clr-properties).
 
+<a name="sqlserver-temporal-visible-periods"></a>
+
+### Visible temporal period columns
+
+EF Core 11 lets you include temporal period columns in `SELECT *` by configuring them with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.TemporalPeriodPropertyBuilder.IsHidden*> set to `false`. See [Making period columns visible](xref:core/providers/sql-server/temporal-tables#making-period-columns-visible) for an example.
+
+<a name="sqlserver-parse"></a>
+
+### Translation of Parse methods
+
+EF Core 11 translates the single-argument `Parse(string)` methods of <xref:System.Boolean>, <xref:System.Byte>, <xref:System.Int16>, <xref:System.Int32>, <xref:System.Int64>, <xref:System.Decimal>, <xref:System.Double>, and <xref:System.Single> to SQL Server `CAST` expressions:
+
+```csharp
+var orders = await context.Orders
+    .Where(o => int.Parse(o.Code) > 5)
+    .ToListAsync();
+```
+
+```sql
+SELECT [o].[Id], [o].[Code]
+FROM [Orders] AS [o]
+WHERE CAST([o].[Code] AS int) > 5
+```
+
+Unlike in .NET, parsing is performed by SQL Server: invalid input causes a SQL Server conversion error, and culture-specific formats aren't supported. For more information, see the [SQL Server function mappings](xref:core/providers/sql-server/functions).
+
 <a name="sqlserver-datetimeoffset-translations"></a>
 
 ### Additional DateTimeOffset and date/time translations
@@ -676,37 +698,53 @@ Ordering inside `group_concat` requires SQLite 3.44.0 or later.
 > [!NOTE]
 > Reading <xref:System.UInt128> values from data readers is not yet supported.
 
+<a name="sqlite-half"></a>
+
+### Half support
+
+EF Core and `Microsoft.Data.Sqlite` now support <xref:System.Half> values, which are stored as `REAL`. `Half` properties can be mapped directly or used inside complex types mapped to JSON, and `Microsoft.Data.Sqlite` can bind `Half` parameters and read them with <xref:System.Data.Common.DbDataReader.GetFieldValue*>. For more information, see [Half-precision floating-point values](xref:core/providers/sqlite/index#half-precision-floating-point-values).
+
+<a name="sqlite-timeonly-members"></a>
+
+### TimeOnly component translations
+
+The <xref:System.TimeOnly.Hour?displayProperty=nameWithType>, <xref:System.TimeOnly.Minute?displayProperty=nameWithType>, and <xref:System.TimeOnly.Second?displayProperty=nameWithType> properties are now translated on SQLite:
+
+<!--
+var afternoonReadings = await context.Readings
+    .Where(r => r.RecordedAt.Hour >= 12 && r.RecordedAt.Minute == 20 && r.RecordedAt.Second == 30)
+    .Select(r => r.Sensor)
+    .ToListAsync();
+-->
+[!code-csharp[TimeOnlyComponents](../../../../samples/core/Sqlite/TypesAndFunctions/Program.cs?name=TimeOnlyComponents)]
+
+Each component is translated with `strftime`; for example, `r.RecordedAt.Hour` becomes `CAST(strftime('%H', "r"."RecordedAt") AS INTEGER)`.
+
+For the complete list of translations, see the [SQLite function mappings](xref:core/providers/sqlite/functions).
+
 ## Cosmos DB
 
 <a name="cosmos-complex-types"></a>
 
 ### Complex types
 
-EF Core [complex types](xref:core/what-is-new/ef-core-10.0/whatsnew#complex-types) are now fully supported in the Azure Cosmos DB provider; they are embedded as nested JSON objects (or arrays, for collections) within the owning document, with support for queries, inserts, and updates.
+The Azure Cosmos DB provider can now map [complex types](xref:core/what-is-new/ef-core-10.0/whatsnew#complex-types) as [embedded JSON](xref:core/providers/cosmos/modeling#embedded-entities). Configure a nested JSON object with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.ComplexProperty*> or a JSON array with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.ComplexCollection*>:
 
-For example, the following configures `ShippingAddress` as a complex type:
+<!--
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+    => modelBuilder.Entity<Order>(b =>
+    {
+        b.ToContainer("Orders");
+        b.HasPartitionKey(o => o.CustomerId);
 
-#### [Fluent API](#tab/fluent-api)
+        b.ComplexProperty(o => o.ShippingAddress);
+        b.ComplexProperty(o => o.BillingAddress);
+        b.ComplexCollection(o => o.Lines);
+    });
+-->
+[!code-csharp[ComplexTypesConfiguration](../../../../samples/core/Cosmos/ComplexTypes/ComplexTypesSample.cs?name=ComplexTypesConfiguration)]
 
-```csharp
-modelBuilder.Entity<Order>()
-    .ComplexProperty(o => o.ShippingAddress);
-```
-
-#### [Data Annotations](#tab/data-annotations)
-
-```csharp
-[ComplexType]
-public class ShippingAddress
-{
-    public required string Street { get; set; }
-    public required string City { get; set; }
-}
-```
-
-***
-
-Complex types are generally a better fit than owned types when mapping to JSON documents: unlike owned types, complex types have value semantics and no identity, which means they work better in scenarios such as comparing two embedded objects within the same document.
+Unlike owned types, complex types have value semantics and no identity. For example, you can compare two embedded addresses in the same document by their property values.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -739,15 +777,7 @@ For more information, see [Indexing policy](xref:core/providers/cosmos/modeling#
 
 ### Transactional batches
 
-Azure Cosmos DB supports [transactional batches](/azure/cosmos-db/transactional-batch), which allow multiple operations to be executed atomically and in a single roundtrip against a single partition. Starting with EF Core 11, the provider leverages transactional batches by default, providing best-effort atomicity and improved performance when saving changes.
-
-The batching behavior can be controlled via the <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior> property:
-
-* **Auto** (default): Operations are grouped into transactional batches by container and partition. Batches are executed sequentially; if a batch fails, subsequent batches are not executed.
-* **Never**: All operations are performed individually and sequentially (the pre-11 behavior).
-* **Always**: Requires all operations to fit in a single transactional batch; throws if they cannot.
-
-For more information, [see the documentation](xref:core/providers/cosmos/saving#transactionality-and-transactional-batches).
+EF Core 11 groups writes into [transactional batches](xref:core/providers/cosmos/saving#transactionality-and-transactional-batches) by default. Each batch is atomic within one container and partition; a save spanning multiple batches isn't atomic. Set <xref:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.AutoTransactionBehavior?displayProperty=nameWithType> to <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> to require a single batch or to <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Never> to disable batching.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -755,17 +785,7 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Bulk execution
 
-Azure Cosmos DB supports _bulk execution_, which allows multiple document operations to be executed in parallel and across DbContext instances, significantly improving throughput when saving many entities at once. EF Core now supports enabling bulk execution:
-
-```csharp
-protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    => optionsBuilder.UseCosmos(
-        "<connection string>",
-        databaseName: "OrdersDB",
-        options => options.BulkExecutionEnabled());
-```
-
-For more information, [see the documentation](xref:core/providers/cosmos/saving#bulk-execution).
+The new <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.BulkExecutionAllowed*> option improves write throughput by executing document operations in parallel. To use it, disable transactional batching with <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Never>. See [Bulk execution](xref:core/providers/cosmos/saving#bulk-execution) for configuration and trade-offs.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -773,30 +793,7 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Session token management
 
-Azure Cosmos DB uses session tokens to track read-your-writes consistency within a session. When running in an environment with multiple instances (e.g., with round-robin load balancing), you may need to manually manage session tokens to ensure consistency across requests.
-
-EF Core now provides APIs to retrieve and set session tokens on a `DbContext`. To enable manual session token management, configure the `SessionTokenManagementMode()`:
-
-```csharp
-protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    => optionsBuilder.UseCosmos(
-        "<connection string>",
-        databaseName: "OrdersDB",
-        options => options.SessionTokenManagementMode(SessionTokenManagementMode.SemiAutomatic));
-```
-
-You can then retrieve and use session tokens:
-
-```csharp
-// After performing operations, retrieve the session token
-var sessionToken = context.Database.GetSessionToken();
-
-// Later, in a different context instance, apply the session token before reading
-context.Database.UseSessionToken(sessionToken);
-var result = await context.Documents.FindAsync(id);
-```
-
-For more information, [see the documentation](xref:core/providers/cosmos/saving#session-token-management).
+EF Core can now retrieve and apply Azure Cosmos DB session tokens to preserve read-your-writes consistency across requests, for example in a load-balanced app. Configure <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.SessionTokenManagementMode*> to opt in. See [Session token management](xref:core/providers/cosmos/saving#session-token-management) for the available modes and an example.
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
@@ -804,7 +801,7 @@ This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks
 
 ### Modernized JSON serializer
 
-EF Core 11 modernizes the Azure Cosmos DB provider's document serialization and deserialization to use `System.Text.Json` (`Utf8JsonReader`/`Utf8JsonWriter`) internally, replacing the previous `Newtonsoft.Json`-based approach. This improves performance and removes the dependency on `Newtonsoft.Json`.
+EF Core 11 uses <xref:System.Text.Json> instead of `Newtonsoft.Json` for Azure Cosmos DB document serialization and deserialization.
 
 As part of this change, the `__jObject` shadow property (of type `JObject`) that was previously added to every entity type has been removed, and unmapped JSON properties in documents are no longer preserved on round-trip.
 
@@ -830,6 +827,18 @@ For more information, see the [breaking changes documentation](xref:core/what-is
 
 This feature was contributed by [@JoasE](https://github.com/JoasE) - many thanks!
 
+<a name="cosmos-casts"></a>
+
+### Casts and conversions
+
+EF Core 11 translates numeric casts and string concatenation with non-string values in Azure Cosmos DB queries. Numeric casts are removed from the translated query, so narrowing casts don't truncate values on the server. Use <xref:System.Math.Truncate*?displayProperty=nameWithType> to round toward zero. See [Casts and conversions](xref:core/providers/cosmos/querying#casts-and-conversions) for examples.
+
+<a name="cosmos-retries"></a>
+
+### Retries on transient failures
+
+The Azure Cosmos DB provider now retries transient failures while fetching query pages or executing transactional batches. A save spanning multiple batches isn't atomic, and a retry of the entire save can replay committed batches. See [Retries on transient failures](xref:core/providers/cosmos/saving#retries-on-transient-failures) for details.
+
 ## Migrations
 
 <a name="migrations-exclude-fk"></a>
@@ -848,7 +857,24 @@ modelBuilder.Entity<Blog>()
 
 The relationship is fully supported in EF for queries, change tracking, etc. Only the foreign key constraint in the database is suppressed; a database index is still created on the foreign key column.
 
-For more information, see [Excluding foreign key constraints from migrations](xref:core/modeling/relationships/foreign-and-principal-keys#excluding-foreign-key-constraints-from-migrations).
+Excluding the constraint only affects the database schema; queries still assume that the principal of a required relationship exists. For more information, see [Excluding foreign key constraints from migrations](xref:core/modeling/relationships/foreign-and-principal-keys#excluding-foreign-key-constraints-from-migrations).
+
+<a name="unconstrained-relationships"></a>
+
+### Unconstrained relationships
+
+When the database can contain dependents whose principal doesn't exist - for example, when data comes from an external system - configure the relationship with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder.IsConstrained*> set to `false`:
+
+```csharp
+modelBuilder.Entity<Post>()
+    .HasOne(p => p.Blog)
+    .WithMany(b => b.Posts)
+    .IsConstrained(false);
+```
+
+In addition to not creating a foreign key constraint in the database, EF then treats the principal as possibly missing in queries, even for required relationships: navigating from a post to its blog uses a `LEFT JOIN`, so posts whose blog doesn't exist are still returned, with a `null` blog. The Azure Cosmos DB provider configures relationships as unconstrained by default.
+
+For more information, see [Unconstrained relationships](xref:core/modeling/relationships/foreign-and-principal-keys#unconstrained-relationships).
 
 <a name="migrations-snapshot-latest-id"></a>
 
@@ -856,7 +882,7 @@ For more information, see [Excluding foreign key constraints from migrations](xr
 
 When working in team environments, it's common for multiple developers to create migrations on separate branches. When these branches are merged, the migration trees can diverge, leading to issues that are sometimes difficult to detect.
 
-Starting with EF Core 11, the model snapshot now records the ID of the latest migration. When two developers create migrations on divergent branches, both branches will modify this value in the model snapshot, causing a source control merge conflict. This conflict alerts the team that they need to resolve the divergence - typically by discarding one of the migration trees and creating a new, unified migration.
+Starting with EF Core 11, the model snapshot now records the ID of the latest migration in <xref:Microsoft.EntityFrameworkCore.Infrastructure.ModelSnapshot.LastMigrationId>. When two developers create migrations on divergent branches, both branches will modify this value in the model snapshot, causing a source control merge conflict. This conflict alerts the team that they need to resolve the divergence - typically by discarding one of the migration trees and creating a new, unified migration.
 
 For more information on managing migrations in team environments, see [Migrations in Team Environments](xref:core/managing-schemas/migrations/teams).
 
@@ -881,6 +907,35 @@ In PowerShell, use the `-Add` parameter:
 ```powershell
 Update-Database -Migration InitialCreate -Add
 ```
+
+For more information, see [Create and apply a migration in one step](xref:core/managing-schemas/migrations/managing#create-and-apply-a-migration-in-one-step).
+
+<a name="migrations-file-scoped-namespaces"></a>
+
+### File-scoped namespaces in generated migrations
+
+Migrations and model snapshots generated by EF Core 11 use file-scoped namespaces, and migration class names now include the migration ID (see the [breaking change note](xref:core/what-is-new/ef-core-11.0/breaking-changes#migration-class-names)). Existing migrations aren't changed. For an example, see [Adding a migration](xref:core/managing-schemas/migrations/managing#add-a-migration).
+
+<a name="migrations-old-snapshot-warning"></a>
+
+### Warning for snapshots created by older EF versions
+
+Improvements in snapshot generation can make the model appear to have pending changes after upgrading EF, even if the model wasn't changed. Starting with EF Core 11, when `Migrate` detects pending model changes and the model snapshot was created with an older major version of EF Core, it logs <xref:Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.OldMigrationVersionWarning> instead of throwing for `PendingModelChangesWarning`. Add a new migration after upgrading to regenerate the snapshot; real model changes that weren't captured in a migration aren't applied.
+
+<a name="migrations-drop-existing"></a>
+
+### Index changes use DROP_EXISTING on SQL Server
+
+When an index definition changes, SQL Server migrations can now rebuild the index in a single statement using `DROP_EXISTING` instead of dropping and recreating it in separate statements, when possible.
+
+<a name="migrations-other"></a>
+
+### Other migrations improvements
+
+* Migrations no longer emit `ALTER COLUMN` for a computed column when only its CLR type changes and its SQL expression is unchanged; previously this caused a SQL Server error.
+* When a TPC hierarchy switches between per-table sequences and a shared hierarchy sequence, the generated migration now updates the column defaults before dropping the old sequence.
+* `dotnet ef migrations bundle` now works in solutions that use [Central Package Management](/nuget/consume-packages/central-package-management).
+* `dotnet ef` now honors the startup project's `ProjectDepsFileName` and `ProjectRuntimeConfigFileName` MSBuild properties.
 
 <a name="migrations-remove-connection-offline"></a>
 
@@ -916,27 +971,7 @@ Drop-Database -Connection "Server=test;Database=MyDb;..." -Force
 
 ### Configuration file for dotnet ef
 
-The `dotnet ef` command-line tool now supports loading default option values from a `.config/dotnet-ef.json` configuration file. This eliminates the need to repeatedly specify the same options — such as `--project` and `--startup-project` — across every command invocation.
-
-When you run `dotnet ef`, the tool searches for a `.config/dotnet-ef.json` file by walking up the directory tree from the current working directory. The first file found is used. Here's an example configuration file:
-
-```json
-{
-  "project": "src/App.Infrastructure",
-  "startupProject": "src/App.Api",
-  "framework": "net11.0",
-  "configuration": "Debug",
-  "context": "AppDbContext",
-  "runtime": "win-x64",
-  "verbose": true,
-  "noColor": false,
-  "prefixOutput": false
-}
-```
-
-Explicit command-line options always take precedence over configuration file values. Path values for `project` and `startupProject` are resolved relative to the parent of the `.config` directory containing the file.
-
-For more information, see [Configuration file](xref:core/cli/dotnet#configuration-file).
+The `dotnet ef` command-line tool can now load defaults, such as `--project` and `--startup-project`, from a `.config/dotnet-ef.json` file. Explicit command-line options still take precedence. See [Configuration file](xref:core/cli/dotnet#configuration-file) for an example and the supported properties.
 
 <a name="pmc-nobuild"></a>
 
@@ -959,20 +994,41 @@ For more information, see the [PMC tools reference](xref:core/cli/powershell).
 
 ### Wildcard context support for migration commands
 
-When a project defines multiple `DbContext` types, several `dotnet ef` commands accept a wildcard (`*`) as the value of the `--context` option to target all contexts at once, instead of running the command separately for each one. The commands that support the wildcard are:
+When a project defines multiple `DbContext` types, some `dotnet ef` commands accept a wildcard (`*`) as the value of the `--context` option to target all contexts at once, instead of running the command separately for each one. In EF Core 11.0, the commands that support the wildcard are:
 
-* `dotnet ef migrations list` — lists the migrations for every context.
+* `dotnet ef database update` — applies migrations to the database of every context.
 * `dotnet ef migrations script` — generates and concatenates a script for every context.
-* `dotnet ef database update` — applies migrations to the database of every context (migration bundles are covered as well).
-* `dotnet ef database drop` — drops the database for every context.
+* `dotnet ef database drop` — drops the database for every context; this requires `--force`, and can't be combined with `--dry-run`.
 
-For example, the following command lists the migrations for all contexts in the project:
+For example, the following command applies migrations for all contexts in the project:
 
 ```dotnetcli
-dotnet ef migrations list --context "*"
+dotnet ef database update --context "*"
 ```
+
+Other commands, such as `dotnet ef migrations list` and `dotnet ef migrations bundle`, don't support the wildcard in EF Core 11.0; run them once for each context instead. For more information, see [Running a command for all contexts](xref:core/cli/dotnet#running-a-command-for-all-contexts).
+
+## Change tracking and DbContext configuration
+
+<a name="get-entries-for-state"></a>
+
+### Getting tracked entries by state
+
+The new <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType> method filters tracked entries by their current states without calling <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.DetectChanges*>. See [Getting entries in specific states](xref:core/performance/advanced-performance-topics#getting-entries-in-specific-states) for an example.
+
+<a name="remove-dbcontext"></a>
+
+### Removing DbContext registrations
+
+The new <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.RemoveDbContext*> method removes a context registration and its configuration from dependency injection. See [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration) or [Replacing the provider registered in dependency injection](xref:core/testing/testing-without-the-database#replacing-the-provider-registered-in-dependency-injection) for an example in tests.
+
+<a name="pooled-factory-configure"></a>
+
+### Pooled factory without a configuration delegate
+
+<xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory*> now has an overload without an options delegate, so a pooled factory can use configuration supplied separately with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.ConfigureDbContext*>.
 
 ## Other improvements
 
 * The EF command-line tool now writes all logging and status messages to standard error, reserving standard output only for the command's actual expected output. For example, when generating a migration SQL script with `dotnet ef migrations script`, only the SQL is written to standard output.
-* An analyzer and code fix now warn when `ToAsyncEnumerable` is used instead of `AsAsyncEnumerable` on EF queries ([#37670](https://github.com/dotnet/efcore/issues/37670), many thanks to [@m-x-shokhzod](https://github.com/m-x-shokhzod)).
+* A new analyzer, `EF1004`, and code fix warn when <xref:System.Linq.AsyncEnumerable.ToAsyncEnumerable*> is used on EF queries; it executes the query synchronously and wraps the results, whereas <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AsAsyncEnumerable*> executes it asynchronously. See [AsAsyncEnumerable versus ToAsyncEnumerable](xref:core/miscellaneous/async#asasyncenumerable-versus-toasyncenumerable) ([#37670](https://github.com/dotnet/efcore/issues/37670), many thanks to [@m-x-shokhzod](https://github.com/m-x-shokhzod)).

@@ -2,7 +2,7 @@
 title: Complex Query Operators - EF Core
 description: In-depth information on the more complex LINQ query operators when using Entity Framework Core
 author: SamMonoRT
-ms.date: 08/19/2026
+ms.date: 12/10/2026
 uid: core/querying/complex-query-operators
 ---
 # Complex Query Operators
@@ -41,6 +41,37 @@ The LINQ GroupJoin operator allows you to connect two data sources similar to Jo
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs#GroupJoin)]
 
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs#GroupJoinComposed)]
+
+EF Core does translate GroupJoin when the result selector reduces each group to a single value. For example, the following query projects the first matching blog for each person. Since `FirstOrDefault` is applied to a projection of a reference type (an anonymous type in this case), `Blog` is `null` for people who don't own any blogs:
+
+<!--
+var query = context.Set<Person>()
+    .GroupJoin(
+        context.Blogs,
+        person => person.PersonId,
+        blog => blog.OwnerId,
+        (person, blogs) => new
+        {
+            person.Name,
+            Blog = blogs.Select(b => new { b.Url, b.Rating }).FirstOrDefault()
+        });
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=GroupJoinFirstOrDefault)]
+
+```sql
+SELECT [p].[Name], [b1].[Url], [b1].[Rating], [b1].[c]
+FROM [Person] AS [p]
+LEFT JOIN (
+    SELECT [b0].[Url], [b0].[Rating], [b0].[c], [b0].[OwnerId]
+    FROM (
+        SELECT [b].[Url], [b].[Rating], 1 AS [c], [b].[OwnerId], ROW_NUMBER() OVER(PARTITION BY [b].[OwnerId] ORDER BY [b].[BlogId]) AS [row]
+        FROM [Blogs] AS [b]
+    ) AS [b0]
+    WHERE [b0].[row] <= 1
+) AS [b1] ON [p].[PersonId] = [b1].[OwnerId]
+```
+
+If a value type is projected instead (for example, `blogs.Select(b => b.BlogId).FirstOrDefault()`), the default value of that type (`0`) is returned when there's no match.
 
 ## SelectMany
 
@@ -129,6 +160,30 @@ Aggregate functions are typically used in the projection after `GroupBy`. Each a
 
 Additional aggregate operators may be supported. Check your provider docs for more function mappings.
 
+To get the element with the largest or smallest value of a key, rather than the value itself, use <xref:System.Linq.Queryable.MaxBy*> and <xref:System.Linq.Queryable.MinBy*>, or their asynchronous counterparts <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MaxByAsync*> and <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MinByAsync*>. The key selector can itself contain an aggregate:
+
+<!--
+var blogWithMostPosts = await context.Blogs.MaxByAsync(b => b.Posts.Count());
+var lowestRatedPost = await context.Posts.MinByAsync(p => p.Rating);
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=MaxByMinBy)]
+
+```sql
+SELECT TOP(1) [b].[BlogId], [b].[OwnerId], [b].[Rating], [b].[Url]
+FROM [Blogs] AS [b]
+ORDER BY (
+    SELECT COUNT(*)
+    FROM [Posts] AS [p]
+    WHERE [b].[BlogId] = [p].[BlogId]) DESC
+
+SELECT TOP(1) [p].[PostId], [p].[AuthorId], [p].[BlogId], [p].[Content], [p].[Rating], [p].[Title]
+FROM [Posts] AS [p]
+ORDER BY [p].[Rating]
+```
+
+> [!NOTE]
+> Translation of `MaxBy` and `MinBy` was added in EF Core 11.
+
 Some aggregate functions allow their input to be composed. Depending on the provider, `Where` can filter the input, `OrderBy` can specify its ordering, and `Distinct` can remove duplicates. The following query illustrates these shapes:
 
 ```csharp
@@ -178,9 +233,63 @@ ORDER BY [b].[Price]
 
 In this case, the GroupBy operator doesn't translate directly to a `GROUP BY` clause in the SQL, but instead, EF Core creates the groupings after the results are returned from the server.
 
+### Top row per group
+
+A common pattern is to select a single row from each group, such as the highest-rated post of each blog, by ordering the group and taking its first element. Starting with EF Core 11, further operators, such as navigation access, can be composed over the result:
+
+<!--
+var query = context.Posts
+    .GroupBy(p => p.BlogId)
+    .Select(g => g.OrderByDescending(p => p.Rating).First())
+    .Select(p => new { p.Blog.Url, p.Title, p.Rating });
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=GroupByTopRowPerGroup)]
+
+```sql
+SELECT [b].[Url], [p4].[Title], [p4].[Rating]
+FROM (
+    SELECT [p].[BlogId]
+    FROM [Posts] AS [p]
+    GROUP BY [p].[BlogId]
+) AS [p2]
+INNER JOIN [Blogs] AS [b] ON (
+    SELECT TOP(1) [p1].[BlogId]
+    FROM [Posts] AS [p1]
+    WHERE [p2].[BlogId] = [p1].[BlogId]
+    ORDER BY [p1].[Rating] DESC) = [b].[BlogId]
+LEFT JOIN (
+    SELECT [p3].[BlogId], [p3].[Rating], [p3].[Title]
+    FROM (
+        SELECT [p0].[BlogId], [p0].[Rating], [p0].[Title], ROW_NUMBER() OVER(PARTITION BY [p0].[BlogId] ORDER BY [p0].[Rating] DESC) AS [row]
+        FROM [Posts] AS [p0]
+    ) AS [p3]
+    WHERE [p3].[row] <= 1
+) AS [p4] ON [p2].[BlogId] = [p4].[BlogId]
+```
+
 ## Left join
 
-While Left Join isn't a LINQ operator, relational databases have the concept of a Left Join which is frequently used in queries. A particular pattern in LINQ queries gives the same result as a `LEFT JOIN` on the server. EF Core identifies such patterns and generates the equivalent `LEFT JOIN` on the server side. The pattern involves creating a GroupJoin between both the data sources and then flattening out the grouping by using the SelectMany operator with DefaultIfEmpty on the grouping source to match null when the inner doesn't have a related element. The following example shows what that pattern looks like and what it generates.
+Relational databases have the concept of a left join, which returns all rows from the left (outer) source, along with any matching rows from the right (inner) source. Starting with .NET 10, LINQ includes a dedicated <xref:System.Linq.Queryable.LeftJoin*> operator, which EF Core 10 and newer translates to `LEFT JOIN`. When there's no matching inner element, the inner parameter of the result selector is `null`:
+
+<!--
+var query = context.Set<Person>()
+    .LeftJoin(
+        context.Blogs,
+        person => person.PersonId,
+        blog => blog.OwnerId,
+        (person, blog) => new { person.Name, Url = blog == null ? null : blog.Url });
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=LeftJoinOperator)]
+
+```sql
+SELECT [p].[Name], [b].[Url]
+FROM [Person] AS [p]
+LEFT JOIN [Blogs] AS [b] ON [p].[PersonId] = [b].[OwnerId]
+```
+
+The analogous <xref:System.Linq.Queryable.RightJoin*> operator keeps all the rows from the inner source instead, and is translated to `RIGHT JOIN`.
+
+Before .NET 10, there was no left join operator in LINQ, but a particular pattern in LINQ queries gives the same result. EF Core identifies such patterns and generates the equivalent `LEFT JOIN` on the server side. The pattern involves creating a GroupJoin between both the data sources and then flattening out the grouping by using the SelectMany operator with DefaultIfEmpty on the grouping source to match null when the inner doesn't have a related element. The following example shows what that pattern looks like and what it generates.
 
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs#LeftJoin)]
 
@@ -191,3 +300,71 @@ LEFT JOIN [Posts] AS [p] ON [b].[BlogId] = [p].[BlogId]
 ```
 
 The above pattern creates a complex structure in the expression tree. Because of that, EF Core requires you to flatten out the grouping results of the GroupJoin operator in a step immediately following the operator. Even if the GroupJoin-DefaultIfEmpty-SelectMany is used but in a different pattern, we may not identify it as a Left Join.
+
+## Full join
+
+A full (outer) join returns all rows from both sources, matching them where the keys are equal. .NET 11 adds the <xref:System.Linq.Queryable.FullJoin*> LINQ operator, which EF Core 11 translates to `FULL JOIN` on relational databases. Since either side can be missing for a given result, both parameters of the result selector may be `null`, and the result selector must handle both cases:
+
+<!--
+var query = context.Set<PersonPhoto>()
+    .FullJoin(
+        context.Set<Person>(),
+        photo => (int?)photo.PersonPhotoId,
+        person => person.PhotoId,
+        (photo, person) => new
+        {
+            Caption = photo == null ? null : photo.Caption,
+            Name = person == null ? null : person.Name
+        });
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=FullJoin)]
+
+```sql
+SELECT [p].[Caption], [p0].[Name]
+FROM [PersonPhoto] AS [p]
+FULL JOIN [Person] AS [p0] ON [p].[PersonPhotoId] = [p0].[PhotoId]
+```
+
+The results include the photo that isn't assigned to anyone (with a `null` name), as well as the person without a photo (with a `null` caption). Note that the key selectors must return the same type, so the non-nullable photo key is cast to `int?` to match the nullable foreign key.
+
+> [!NOTE]
+> `FullJoin` support was added in EF Core 11. Not all databases support `FULL JOIN`; for example, SQLite supports it starting with version 3.39.0.
+
+## Collection predicates
+
+Predicates over collections, such as <xref:System.Linq.Enumerable.Any*> and <xref:System.Linq.Enumerable.All*>, are commonly translated to SQL subqueries using `EXISTS`. Starting with EF Core 11, the <xref:System.Collections.Generic.List`1.Exists*?displayProperty=nameWithType> method is also translated when used on a collection navigation (or a primitive collection) typed as `List<T>`, in the same way as `Any` with a predicate:
+
+<!--
+var query = context.Posts
+    .Where(p => p.Tags.Exists(t => t.TagId == "opinion"))
+    .Select(p => p.Title);
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=ListExists)]
+
+```sql
+SELECT [p].[Title]
+FROM [Posts] AS [p]
+WHERE EXISTS (
+    SELECT 1
+    FROM [PostTag] AS [p0]
+    WHERE [p].[PostId] = [p0].[PostId] AND [p0].[TagId] = N'opinion')
+```
+
+EF Core 11 also translates a parameterless `Any()` call over a `byte[]` property, checking whether the binary value is non-empty:
+
+<!--
+var query = context.Set<PersonPhoto>()
+    .Where(p => p.Photo.Any())
+    .Select(p => p.Caption);
+-->
+[!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=ByteArrayAny)]
+
+On SQL Server, this translates to the following:
+
+```sql
+SELECT [p].[Caption]
+FROM [PersonPhoto] AS [p]
+WHERE DATALENGTH([p].[Photo]) > 0
+```
+
+On SQLite, it translates to `length("p"."Photo") > 0`.

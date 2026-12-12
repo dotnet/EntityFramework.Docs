@@ -2,7 +2,7 @@
 title: Testing without your Production Database System - EF Core
 description: Techniques for testing EF Core applications without involving  your production database system
 author: SamMonoRT
-ms.date: 01/24/2022
+ms.date: 12/10/2026
 uid: core/testing/testing-without-the-database
 ---
 # Testing without your production database system
@@ -62,6 +62,24 @@ To use in-memory SQLite, it's important to understand that a **new database is c
 Tests can now call `CreateContext`, which returns a context using the connection we set up in the constructor, ensuring we have a clean database with the seeded data.
 
 The full sample code for SQLite in-memory testing can be viewed [here](https://github.com/dotnet/EntityFramework.Docs/blob/main/samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryBloggingControllerTest.cs).
+
+### Replacing the provider registered in dependency injection
+
+When testing code that resolves the context from dependency injection, the application's service registration typically configures the context to use the production database system. Since configuring a second provider for the same context doesn't remove the first, the existing registration must be removed before registering the context with SQLite. Starting with EF Core 11, this can be done with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.RemoveDbContext*>:
+
+<!--
+var services = new ServiceCollection();
+
+// Register the application's services, including BloggingContext configured to use SQL Server
+new Startup(new ConfigurationBuilder().Build()).ConfigureServices(services);
+
+// Replace the SQL Server registration with one that uses SQLite in-memory
+services.RemoveDbContext<BloggingContext>();
+services.AddDbContext<BloggingContext>(b => b.UseSqlite(_connection));
+-->
+[!code-csharp[Main](../../../samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs?name=ReplaceProvider)]
+
+For details on removing a context's dependency-injection registration before replacing its provider, see [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration). The full sample code can be viewed [here](https://github.com/dotnet/EntityFramework.Docs/blob/main/samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs).
 
 ## In-memory provider
 

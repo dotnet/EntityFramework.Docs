@@ -2,7 +2,7 @@
 title: Managing Migrations - EF Core
 description: Adding, removing and otherwise managing database schema migrations with Entity Framework Core
 author: SamMonoRT
-ms.date: 08/05/2026
+ms.date: 12/10/2026
 uid: core/managing-schemas/migrations/managing
 ms.custom: sfi-ropc-nochange
 ---
@@ -40,6 +40,31 @@ Three files are added to your project under the **Migrations** directory:
 * **MyContextModelSnapshot.cs**--A snapshot of your current model. Used to determine what changed when adding the next migration.
 
 The timestamp in the filename helps keep them ordered chronologically so you can see the progression of changes.
+
+Starting with EF Core 11, the generated C# files use file-scoped namespaces, and the migration class name includes the full migration ID. For example, the main migrations file for the migration above starts like this:
+
+```csharp
+using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace MyApp.Migrations;
+
+/// <inheritdoc />
+public partial class _20261211030849_AddBlogCreatedTimestamp : Migration
+{
+    /// <inheritdoc />
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AddColumn<DateTime>(
+            name: "CreatedTimestamp",
+            table: "Blogs",
+            type: "TEXT",
+            nullable: false,
+            defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+    }
+```
 
 ### Namespaces
 

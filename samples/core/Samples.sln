@@ -209,6 +209,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Sqlite", "Sqlite", "{09F5D3
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SqliteValueGeneration", "Sqlite\ValueGeneration\SqliteValueGeneration.csproj", "{BE06A550-AD79-470D-9AE1-37F0DF54EFAD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SqliteTypesAndFunctions", "Sqlite\TypesAndFunctions\SqliteTypesAndFunctions.csproj", "{65AF6409-ECE2-4214-B62A-6EE61D4DC7A8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -575,6 +577,10 @@ Global
 		{BE06A550-AD79-470D-9AE1-37F0DF54EFAD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BE06A550-AD79-470D-9AE1-37F0DF54EFAD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BE06A550-AD79-470D-9AE1-37F0DF54EFAD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{65AF6409-ECE2-4214-B62A-6EE61D4DC7A8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{65AF6409-ECE2-4214-B62A-6EE61D4DC7A8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{65AF6409-ECE2-4214-B62A-6EE61D4DC7A8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{65AF6409-ECE2-4214-B62A-6EE61D4DC7A8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -666,6 +672,7 @@ Global
 		{C636065F-C124-4051-90DA-3EA2A0817471} = {85AFD7F1-6943-40FE-B8EC-AA9DBB42CCA6}
 		{114CFCD7-6755-4D74-BA81-E3C46D8FD4D8} = {CA5046EC-C894-4535-8190-A31F75FDEB96}
 		{BE06A550-AD79-470D-9AE1-37F0DF54EFAD} = {09F5D3FC-81FA-50FC-FBE6-5FA1BB4AADEA}
+		{65AF6409-ECE2-4214-B62A-6EE61D4DC7A8} = {09F5D3FC-81FA-50FC-FBE6-5FA1BB4AADEA}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {20C98D35-54EF-46A6-8F3B-1855C1AE4F70}

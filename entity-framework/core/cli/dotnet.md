@@ -2,7 +2,7 @@
 title: EF Core tools reference (.NET CLI) - EF Core
 description: Reference guide for the Entity Framework Core .NET CLI tools
 author: SamMonoRT
-ms.date: 04/22/2026
+ms.date: 12/10/2026
 uid: core/cli/dotnet
 ---
 
@@ -123,6 +123,32 @@ dotnet ef database update -- --environment Production
 | <nobr>`--prefix-output`</nobr>                 |                   | Prefix output with level.                                                                                                                                                                                                                                     |
 
 Any additional arguments are passed to the application.
+
+### Running a command for all contexts
+
+> [!NOTE]
+> This feature was added in EF Core 11.
+
+Some commands accept `--context "*"` to run the command for every `DbContext` found in the project. Quote the asterisk so that your shell doesn't expand it. In EF Core 11.0, the following commands support the wildcard:
+
+* [`dotnet ef database update`](#dotnet-ef-database-update) applies migrations for each context.
+* [`dotnet ef migrations script`](#dotnet-ef-migrations-script) generates the scripts for all contexts, one after another, in the same output.
+* [`dotnet ef database drop`](#dotnet-ef-database-drop) drops the database of each context, but only when `--force` is also specified. With `--dry-run`, or without `--force`, the command fails and asks you to specify a context name.
+
+```dotnetcli
+dotnet ef database update --context "*"
+dotnet ef migrations script --context "*" --output all-contexts.sql
+```
+
+> [!WARNING]
+> `dotnet ef database drop --context "*" --force` drops the database of every context in the project without asking for confirmation, and `--dry-run` can't be used to preview it. Run `dotnet ef database drop --dry-run --context <DBCONTEXT>` for each context first to check which databases would be dropped.
+
+Other commands, including [`dotnet ef migrations list`](#dotnet-ef-migrations-list), don't support the wildcard in EF Core 11.0 and fail with an error. Run those commands once for each context instead:
+
+```dotnetcli
+dotnet ef migrations list --context BlogContext
+dotnet ef migrations list --context OrderContext
+```
 
 ## `dotnet ef database drop`
 
@@ -404,7 +430,7 @@ dotnet ef migrations script 20180904195021_InitialCreate
 ## Configuration file
 
 > [!NOTE]
-> This feature was introduced in EF Core 11.
+> This feature was added in EF Core 11.
 
 Starting with EF Core 11, `dotnet ef` can load default option values from a JSON configuration file. This reduces the need to repeat the same command-line options across multiple invocations.
 
@@ -451,6 +477,8 @@ The configuration file is a JSON object with the following optional properties:
 | `prefixOutput`   | boolean | Prefix output lines with their severity level.                                                                                              |
 
 All properties are optional. Only include the properties you need.
+
+The file must contain strict JSON. Comments, trailing commas, and unknown properties (including properties whose names don't match the casing shown above) aren't allowed, and values must have the types shown in the table.
 
 > [!NOTE]
 > Explicit command-line options always take precedence over values from the configuration file.

@@ -96,5 +96,7 @@ public static class Program
 
             await context.SaveChangesAsync();
         }
+
+        await InheritanceSample.Run();
     }
 }

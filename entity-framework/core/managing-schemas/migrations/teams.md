@@ -2,7 +2,7 @@
 title: Migrations in Team Environments - EF Core
 description: Best practices for managing migrations and resolving conflicts in team environments with Entity Framework Core
 author: SamMonoRT
-ms.date: 08/05/2026
+ms.date: 12/10/2026
 uid: core/managing-schemas/migrations/teams
 ---
 # Migrations in Team Environments
@@ -18,9 +18,21 @@ Migrations form an ordered sequence. Each migration's designer metadata represen
 ## Detecting diverged migration trees
 
 > [!NOTE]
-> This feature is being introduced in EF Core 11 from preview-3 onwards.
+> This feature was added in EF Core 11.
 
-Starting with EF 11, the model snapshot records the ID of the latest migration. This means that if two developers each create a migration on separate branches, merging those branches will produce a source control conflict in the model snapshot file — since both branches modify the latest migration ID. This conflict is an important signal: it tells you that the migration trees have diverged, and one of them must be discarded before proceeding.
+Starting with EF Core 11, the model snapshot records the ID of the latest migration in the <xref:Microsoft.EntityFrameworkCore.Infrastructure.ModelSnapshot.LastMigrationId> property:
+
+```csharp
+[DbContext(typeof(BloggingContext))]
+partial class BloggingContextModelSnapshot : ModelSnapshot
+{
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261211030849_AddBlogCreatedTimestamp";
+```
+
+This means that if two developers each create a migration on separate branches, merging those branches will produce a source control conflict on this line of the model snapshot file, since both branches modify the latest migration ID. This conflict is an important signal: it tells you that the migration trees have diverged, and one of them must be discarded before proceeding.
 
 To resolve this, follow the steps in [Resolving diverged migration trees](#resolving-diverged-migration-trees) below: abort the merge, remove your migration (keeping your model changes), merge your teammate's changes, and then re-add your migration.
 
