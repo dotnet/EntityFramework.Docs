@@ -79,10 +79,23 @@ Prior to EF Core 11, vector properties were always loaded like any other propert
 
 When you do need to read a vector back, project it explicitly:
 
+<!--
+var blogEmbeddings = await context.Blogs
+    .Select(b => new { b.Id, b.Embedding })
+    .ToListAsync();
+-->
 [!code-csharp[ProjectEmbedding](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=ProjectEmbedding)]
 
 Alternatively, to always load a vector property as part of its entity, set <xref:Microsoft.EntityFrameworkCore.Metadata.IMutableProperty.IsAutoLoaded> to `true` in your model configuration:
 
+<!--
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Blog>()
+        .Property(b => b.Embedding)
+        .Metadata.IsAutoLoaded = true;
+}
+-->
 [!code-csharp[AutoLoaded](../../../../samples/core/SqlServer/VectorSearch/VectorSearchContext.cs?name=AutoLoaded)]
 
 ## Exact search with VECTOR_DISTANCE()
@@ -96,6 +109,12 @@ var queryVector = new SqlVector<float>(await embeddingGenerator.GenerateVectorAs
 
 Then use the query vector to find the closest matches:
 
+<!--
+var topSimilarBlogs = await context.Blogs
+    .OrderBy(b => EF.Functions.VectorDistance("cosine", b.Embedding, queryVector))
+    .Take(3)
+    .ToListAsync();
+-->
 [!code-csharp[VectorDistance](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorDistance)]
 
 This function computes the distance between the query vector and every row in the table, then returns the closest matches. While this provides perfectly accurate results, it can be slow for large datasets because SQL Server must scan all rows and compute distances for each one.
@@ -123,6 +142,19 @@ SQL Server's `VECTOR_SEARCH()` table-valued function retrieves rows based on vec
 
 Use the <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.VectorSearch*> extension method on your `DbSet`, and chain `OrderBy()`, `Take()`, and <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.WithApproximate*> to perform an approximate nearest neighbor (ANN) search that uses a [vector index](#vector-indexes):
 
+<!--
+var results = await context.Blogs
+    .VectorSearch(b => b.Embedding, queryVector, "cosine")
+    .OrderBy(r => r.Distance)
+    .Take(5)
+    .WithApproximate()
+    .ToListAsync();
+
+foreach (var result in results)
+{
+    Console.WriteLine($"Blog {result.Value.Id} with distance {result.Distance}");
+}
+-->
 [!code-csharp[VectorSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorSearch)]
 
 This translates to the following SQL:
@@ -140,6 +172,16 @@ ORDER BY [v].[Distance]
 
 `VectorSearch()` returns <xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1>, which allows you to access both the entity (<xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1.Value>) and the computed distance (<xref:Microsoft.EntityFrameworkCore.VectorSearchResult`1.Distance>):
 
+<!--
+var searchResults = await context.Blogs
+    .VectorSearch(b => b.Embedding, queryVector, "cosine")
+    .Where(r => r.Distance < 0.05)
+    .OrderBy(r => r.Distance)
+    .Select(r => new { Blog = r.Value, r.Distance })
+    .Take(3)
+    .WithApproximate()
+    .ToListAsync();
+-->
 [!code-csharp[VectorSearchWithFilter](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=VectorSearchWithFilter)]
 
 This allows you to filter on the similarity score, present it to users, etc.
@@ -150,6 +192,14 @@ This allows you to filter on the similarity score, present it to users, etc.
 
 Without `WithApproximate()`, the query performs an exact k-nearest neighbor (kNN) search that scans all rows, without using the vector index:
 
+<!--
+// Exact kNN search (no vector index used)
+var blogs = await context.Blogs
+    .VectorSearch(b => b.Embedding, queryVector, "cosine")
+    .OrderBy(r => r.Distance)
+    .Take(5)
+    .ToListAsync();
+-->
 [!code-csharp[ExactVectorSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=ExactVectorSearch)]
 
 EF logs the <xref:Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.VectorSearchWithoutApproximateIndexWarning> warning for such queries.
@@ -158,6 +208,11 @@ EF logs the <xref:Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.Vec
 
 To use approximate search with `WithApproximate()`, you must create a vector index on your vector column. Use the <xref:Microsoft.EntityFrameworkCore.SqlServerEntityTypeBuilderExtensions.HasVectorIndex*> method in your model configuration, specifying the distance metric with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.SqlServerVectorIndexBuilder`1.HasMetric*> (the metric is required):
 
+<!--
+modelBuilder.Entity<Blog>()
+    .HasVectorIndex(b => b.Embedding)
+    .HasMetric("cosine");
+-->
 [!code-csharp[VectorIndex](../../../../samples/core/SqlServer/VectorSearch/VectorSearchContext.cs?name=VectorIndex)]
 
 This generates the following SQL in migrations:
@@ -184,6 +239,43 @@ The full-text rank and the vector distance are on different scales (and a higher
 
 The following example uses the `queryText` and `queryVector` from the exact search example. It retrieves the top `k` results from each search and then fuses them on the client:
 
+<!--
+const int k = 20;
+
+// 1. Full-text search: the top k articles, ordered by full-text rank
+var fullTextResults = await context.Articles
+    .Join(
+        context.Articles.FreeTextTable<Article, int>(queryText, topN: k),
+        a => a.Id,
+        ftt => ftt.Key,
+        (a, ftt) => new { Article = a, ftt.Rank })
+    .OrderByDescending(r => r.Rank)
+    .Select(r => r.Article)
+    .ToListAsync();
+
+// 2. Vector (semantic) search: the top k articles, ordered by distance
+var vectorResults = await context.Articles
+    .VectorSearch(a => a.Embedding, queryVector, "cosine")
+    .OrderBy(r => r.Distance)
+    .Select(r => r.Value)
+    .Take(k)
+    .WithApproximate()
+    .ToListAsync();
+
+// 3. Reciprocal Rank Fusion (RRF): each list contributes 1 / (rrfConstant + rank) for every article it contains,
+// where rank is the article's 1-based position in that list.
+const int rrfConstant = 60;
+
+var results = fullTextResults
+    .Select((article, index) => (Article: article, Score: 1.0 / (rrfConstant + index + 1)))
+    .Concat(vectorResults.Select((article, index) => (Article: article, Score: 1.0 / (rrfConstant + index + 1))))
+    .GroupBy(r => r.Article.Id)
+    .Select(g => (g.First().Article, Score: g.Sum(r => r.Score)))
+    .OrderByDescending(r => r.Score)
+    .Take(10)
+    .Select(r => r.Article)
+    .ToList();
+-->
 [!code-csharp[HybridSearch](../../../../samples/core/SqlServer/VectorSearch/VectorSearchSample.cs?name=HybridSearch)]
 
 This code:

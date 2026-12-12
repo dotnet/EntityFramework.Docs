@@ -2,7 +2,7 @@
 title: Microsoft SQL Server Database Provider - Indexes - EF Core
 description: Index features specific to the Entity Framework Core SQL Server provider
 author: SamMonoRT
-ms.date: 12/10/2026
+ms.date: 9/1/2020
 uid: core/providers/sql-server/indexes
 ---
 # Index features specific to the Entity Framework Core SQL Server provider
@@ -37,39 +37,3 @@ The ONLINE option allows concurrent user access to the underlying table or clust
 You can configure an index with the ONLINE option as follows:
 
 [!code-csharp[IndexOnline](../../../../samples/core/SqlServer/Indexes/IndexOnlineContext.cs?name=IndexOnline)]
-
-## Changing an index
-
-> [!NOTE]
-> Rebuilding changed indexes with `DROP_EXISTING` was added in EF Core 11.
-
-When you change an existing index in your model - for example by changing its columns, uniqueness, filter, sort order or fill factor - migrations need to recreate the index in the database. Starting with EF Core 11, instead of dropping the index and then creating it again, EF rebuilds it with a single `CREATE INDEX` statement using the [`DROP_EXISTING`](/sql/t-sql/statements/create-index-transact-sql#drop_existing---on--off-) option.
-
-For example, given the following index:
-
-[!code-csharp[IndexBefore](../../../../samples/core/SqlServer/Indexes/ChangingIndexSample.cs?name=IndexBefore)]
-
-Changing it to include an additional column:
-
-[!code-csharp[IndexAfter](../../../../samples/core/SqlServer/Indexes/ChangingIndexSample.cs?name=IndexAfter)]
-
-... generates the following migration SQL:
-
-```sql
-CREATE INDEX [IX_Products_Name] ON [Products] ([Name], [Category]) WITH (DROP_EXISTING = ON);
-```
-
-EF falls back to separate `DROP INDEX` and `CREATE INDEX` statements in the following cases:
-
-* When other operations must run between dropping and recreating the index. For example, SQL Server doesn't allow altering a column that's part of an index, so changing such a column (e.g. its maximum length) drops the index, alters the column, and then creates the index again:
-
-  ```sql
-  DROP INDEX [IX_Products_Name] ON [Products];
-  ...
-  ALTER TABLE [Products] ALTER COLUMN [Category] nvarchar(200) NULL;
-  CREATE INDEX [IX_Products_Name] ON [Products] ([Name], [Category]);
-  ```
-
-* For full-text indexes, vector indexes, and indexes on memory-optimized tables.
-
-Note that renaming an index is performed with `sp_rename` and doesn't recreate the index.

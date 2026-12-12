@@ -347,6 +347,21 @@ var history = context
 
 By default, EF Core creates the period columns as [hidden columns](/sql/relational-databases/tables/temporal/create), which means they aren't returned by `SELECT *` queries; they must be referenced explicitly by name. Starting with EF Core 11, you can make period columns visible by calling <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.TemporalPeriodPropertyBuilder.IsHidden*> with `false`:
 
+<!--
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder
+        .Entity<Employee>()
+        .ToTable(
+            "Employees",
+            b => b.IsTemporal(
+                b =>
+                {
+                    b.HasPeriodStart(e => e.PeriodStart).IsHidden(false);
+                    b.HasPeriodEnd(e => e.PeriodEnd).IsHidden(false);
+                }));
+}
+-->
 [!code-csharp[VisiblePeriodColumns](../../../../samples/core/SqlServer/TemporalTables/TemporalTablesSample.cs?name=VisiblePeriodColumns)]
 
 This creates the period columns without the `HIDDEN` keyword:

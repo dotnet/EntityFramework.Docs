@@ -66,8 +66,6 @@ public partial class _20261211030849_AddBlogCreatedTimestamp : Migration
     }
 ```
 
-Existing migrations aren't changed. See the [breaking change note](xref:core/what-is-new/ef-core-11.0/breaking-changes#migration-class-names) for more information about the new class names.
-
 ### Namespaces
 
 You are free to move Migrations files and change their namespace manually. New migrations are created as siblings of the last migration. Alternatively, you can specify the directory at generation time as follows:
@@ -345,20 +343,6 @@ You can also perform this check programmatically using `context.Database.HasPend
 
 > [!NOTE]
 > Starting with EF Core 9, calling <xref:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.Migrate*> or <xref:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync*> with pending model changes throws an exception (event ID <xref:Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning>). See the [applying migrations documentation](xref:core/managing-schemas/migrations/applying#apply-migrations-at-runtime) and the [breaking change note](xref:core/what-is-new/ef-core-9.0/breaking-changes#pending-model-changes) for more information.
-
-### Snapshots created by an older version of EF Core
-
-> [!NOTE]
-> This feature was added in EF Core 11.
-
-Newer versions of EF Core sometimes generate the model snapshot differently, so after upgrading, the model can appear to have pending changes even if you haven't changed it. Starting with EF Core 11, if `Migrate` or `MigrateAsync` detects pending model changes and the model snapshot was created with an older major version of EF Core, EF logs <xref:Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.OldMigrationVersionWarning> instead of throwing for `PendingModelChangesWarning`:
-
-```output
-warn: RelationalEventId.OldMigrationVersionWarning[20414] (Microsoft.EntityFrameworkCore.Migrations)
-      Pending model changes were detected for context 'BloggingContext', but the model snapshot was created with EF Core version '10.0.0'. These changes may be caused by improvements in snapshot generation in newer versions of EF Core. Consider adding an empty migration to regenerate the snapshot.
-```
-
-This warning isn't logged on every upgrade; it's only logged when there are pending model changes and the snapshot's `ProductVersion` has a lower major version than the EF Core version in use. Since this is only a warning, any real model changes that haven't been captured in a migration aren't applied. To resolve the warning, add a new migration after upgrading. If the migration is empty, it just regenerates the snapshot with the current version; otherwise, review the generated operations before applying them.
 
 ## Resetting all migrations
 

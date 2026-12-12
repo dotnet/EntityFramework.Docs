@@ -234,14 +234,62 @@ Starting with EF Core 11, complex types and JSON columns can be used on entity t
 
 For example, consider the following hierarchy, where `Address` is a complex type:
 
+<!--
+public abstract class Supplier
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+
+    // A complex property declared on the base type.
+    public required Address Address { get; set; }
+}
+
+public class Wholesaler : Supplier
+{
+    // A complex collection declared on a derived type.
+    public List<Address> Warehouses { get; set; } = new();
+}
+
+public class Manufacturer : Supplier
+{
+    // An optional complex property declared on a derived type.
+    public Address? Factory { get; set; }
+}
+-->
 [!code-csharp[InheritanceModel](../../../samples/core/Modeling/ComplexTypes/InheritanceSample.cs?name=InheritanceModel)]
 
 With TPT, the base type's complex property is stored in the table for the base type, and each derived type's complex properties are stored in that type's table. Here, the base type's `Address` is mapped to a JSON column, and `Factory` is mapped to columns in the `Manufacturer` table:
 
+<!--
+modelBuilder.Entity<Supplier>(b =>
+{
+    b.UseTptMappingStrategy();
+    b.ComplexProperty(s => s.Address, c => c.ToJson());
+});
+
+modelBuilder.Entity<Wholesaler>()
+    .ComplexCollection(w => w.Warehouses, b => b.ToJson());
+
+modelBuilder.Entity<Manufacturer>()
+    .ComplexProperty(m => m.Factory);
+-->
 [!code-csharp[ComplexTypesWithTpt](../../../samples/core/Modeling/ComplexTypes/InheritanceSample.cs?name=ComplexTypesWithTpt)]
 
 With TPC, every table for a concrete type contains columns for the complex properties declared on the base type, as well as for its own complex properties:
 
+<!--
+modelBuilder.Entity<Supplier>(b =>
+{
+    b.UseTpcMappingStrategy();
+    b.ComplexProperty(s => s.Address);
+});
+
+modelBuilder.Entity<Wholesaler>()
+    .ComplexCollection(w => w.Warehouses, b => b.ToJson());
+
+modelBuilder.Entity<Manufacturer>()
+    .ComplexProperty(m => m.Factory, b => b.ToJson());
+-->
 [!code-csharp[ComplexTypesWithTpc](../../../samples/core/Modeling/ComplexTypes/InheritanceSample.cs?name=ComplexTypesWithTpc)]
 
 > [!NOTE]

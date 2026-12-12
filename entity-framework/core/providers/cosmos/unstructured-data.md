@@ -16,6 +16,29 @@ EF Core was designed to make it easy to work with data that follows a schema def
 
 In EF Core 10 and earlier, it was possible to access properties not tracked by EF Core through a special property in [shadow-state](xref:core/modeling/shadow-properties) named `"__jObject"` that contained a `JObject` representing the data received from the store and data that will be stored:
 
+<!--
+using (var context = new OrderContext())
+{
+    var order = await context.Orders.FirstAsync();
+    var orderEntry = context.Entry(order);
+
+    var jsonProperty = orderEntry.Property<JObject>("__jObject");
+    jsonProperty.CurrentValue["BillingAddress"] = "Clarence House";
+
+    orderEntry.State = EntityState.Modified;
+
+    await context.SaveChangesAsync();
+}
+
+using (var context = new OrderContext())
+{
+    var order = await context.Orders.FirstAsync();
+    var orderEntry = context.Entry(order);
+    var jsonProperty = orderEntry.Property<JObject>("__jObject");
+
+    Console.WriteLine($"First order will be billed to: {jsonProperty.CurrentValue["BillingAddress"]}");
+}
+-->
 [!code-csharp[Unmapped](../../../../samples/core/Cosmos/UnstructuredData/Sample.cs?highlight=6,7&name=Unmapped)]
 
 ```json

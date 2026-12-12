@@ -82,9 +82,6 @@ uintValue.ToString()      | CONVERT(varchar(10), @uintValue)
 ulongValue.ToString()     | CONVERT(varchar(19), @ulongValue)
 ushortValue.ToString()    | CONVERT(varchar(5), @ushortValue)
 
-> [!NOTE]
-> The `Parse()` translations (`int.Parse()`, `decimal.Parse()`, etc.) are simple SQL casts, and only the overloads accepting a single string argument are translated. The conversion follows SQL Server rules rather than .NET parsing rules, and a value that can't be converted causes the query to fail with a SQL Server conversion error. Since SQL Server doesn't guarantee the order in which predicates are evaluated, the cast may also be evaluated for rows that other conditions in your query would filter out.
-
 ## Date and time functions
 
 .NET                                                        | SQL                                                                             | Added in

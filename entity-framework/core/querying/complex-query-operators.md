@@ -44,6 +44,18 @@ The LINQ GroupJoin operator allows you to connect two data sources similar to Jo
 
 EF Core does translate GroupJoin when the result selector reduces each group to a single value. For example, the following query projects the first matching blog for each person. Since `FirstOrDefault` is applied to a projection of a reference type (an anonymous type in this case), `Blog` is `null` for people who don't own any blogs:
 
+<!--
+var query = context.Set<Person>()
+    .GroupJoin(
+        context.Blogs,
+        person => person.PersonId,
+        blog => blog.OwnerId,
+        (person, blogs) => new
+        {
+            person.Name,
+            Blog = blogs.Select(b => new { b.Url, b.Rating }).FirstOrDefault()
+        });
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=GroupJoinFirstOrDefault)]
 
 ```sql
@@ -150,6 +162,10 @@ Additional aggregate operators may be supported. Check your provider docs for mo
 
 To get the element with the largest or smallest value of a key, rather than the value itself, use <xref:System.Linq.Queryable.MaxBy*> and <xref:System.Linq.Queryable.MinBy*>, or their asynchronous counterparts <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MaxByAsync*> and <xref:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MinByAsync*>. The key selector can itself contain an aggregate:
 
+<!--
+var blogWithMostPosts = await context.Blogs.MaxByAsync(b => b.Posts.Count());
+var lowestRatedPost = await context.Posts.MinByAsync(p => p.Rating);
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=MaxByMinBy)]
 
 ```sql
@@ -221,6 +237,12 @@ In this case, the GroupBy operator doesn't translate directly to a `GROUP BY` cl
 
 A common pattern is to select a single row from each group, such as the highest-rated post of each blog, by ordering the group and taking its first element. Starting with EF Core 11, further operators, such as navigation access, can be composed over the result:
 
+<!--
+var query = context.Posts
+    .GroupBy(p => p.BlogId)
+    .Select(g => g.OrderByDescending(p => p.Rating).First())
+    .Select(p => new { p.Blog.Url, p.Title, p.Rating });
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=GroupByTopRowPerGroup)]
 
 ```sql
@@ -249,6 +271,14 @@ LEFT JOIN (
 
 Relational databases have the concept of a left join, which returns all rows from the left (outer) source, along with any matching rows from the right (inner) source. Starting with .NET 10, LINQ includes a dedicated <xref:System.Linq.Queryable.LeftJoin*> operator, which EF Core 10 and newer translates to `LEFT JOIN`. When there's no matching inner element, the inner parameter of the result selector is `null`:
 
+<!--
+var query = context.Set<Person>()
+    .LeftJoin(
+        context.Blogs,
+        person => person.PersonId,
+        blog => blog.OwnerId,
+        (person, blog) => new { person.Name, Url = blog == null ? null : blog.Url });
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=LeftJoinOperator)]
 
 ```sql
@@ -275,6 +305,18 @@ The above pattern creates a complex structure in the expression tree. Because of
 
 A full (outer) join returns all rows from both sources, matching them where the keys are equal. .NET 11 adds the <xref:System.Linq.Queryable.FullJoin*> LINQ operator, which EF Core 11 translates to `FULL JOIN` on relational databases. Since either side can be missing for a given result, both parameters of the result selector may be `null`, and the result selector must handle both cases:
 
+<!--
+var query = context.Set<PersonPhoto>()
+    .FullJoin(
+        context.Set<Person>(),
+        photo => (int?)photo.PersonPhotoId,
+        person => person.PhotoId,
+        (photo, person) => new
+        {
+            Caption = photo == null ? null : photo.Caption,
+            Name = person == null ? null : person.Name
+        });
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=FullJoin)]
 
 ```sql
@@ -292,6 +334,11 @@ The results include the photo that isn't assigned to anyone (with a `null` name)
 
 Predicates over collections, such as <xref:System.Linq.Enumerable.Any*> and <xref:System.Linq.Enumerable.All*>, are commonly translated to SQL subqueries using `EXISTS`. Starting with EF Core 11, the <xref:System.Collections.Generic.List`1.Exists*?displayProperty=nameWithType> method is also translated when used on a collection navigation (or a primitive collection) typed as `List<T>`, in the same way as `Any` with a predicate:
 
+<!--
+var query = context.Posts
+    .Where(p => p.Tags.Exists(t => t.TagId == "opinion"))
+    .Select(p => p.Title);
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=ListExists)]
 
 ```sql
@@ -305,6 +352,11 @@ WHERE EXISTS (
 
 EF Core 11 also translates a parameterless `Any()` call over a `byte[]` property, checking whether the binary value is non-empty:
 
+<!--
+var query = context.Set<PersonPhoto>()
+    .Where(p => p.Photo.Any())
+    .Select(p => p.Caption);
+-->
 [!code-csharp[Main](../../../samples/core/Querying/ComplexQuery/Program.cs?name=ByteArrayAny)]
 
 On SQL Server, this translates to the following:

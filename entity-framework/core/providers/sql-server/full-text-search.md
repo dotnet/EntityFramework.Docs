@@ -162,6 +162,21 @@ While the predicates above are useful for filtering, they don't provide ranking 
 
 <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.FreeTextTable*> is the table-valued function version of `FreeText()`. It returns <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1>, which contains the full-text <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1.Key> of the matching row and its <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1.Rank>. The results don't contain the entities themselves; to get them, join the results back to the table on the key:
 
+<!--
+var results = await context.Articles
+    .Join(
+        context.Articles.FreeTextTable<Article, int>("veggies", topN: 10),
+        a => a.Id,
+        ftt => ftt.Key,
+        (a, ftt) => new { Article = a, ftt.Rank })
+    .OrderByDescending(r => r.Rank)
+    .ToListAsync();
+
+foreach (var result in results)
+{
+    Console.WriteLine($"Article {result.Article.Id} with rank {result.Rank}");
+}
+-->
 [!code-csharp[FreeTextTable](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTable)]
 
 This translates to:
@@ -177,10 +192,30 @@ Note that you must provide the generic type parameters: `Article` is the entity 
 
 The above automatically searches across all columns registered for full-text searching and returns the top 10 matches. You can also provide a specific column to search:
 
+<!--
+var results = await context.Articles
+    .Join(
+        context.Articles.FreeTextTable<Article, int>("veggies", a => a.Contents),
+        a => a.Id,
+        ftt => ftt.Key,
+        (a, ftt) => new { Article = a, ftt.Rank })
+    .OrderByDescending(r => r.Rank)
+    .ToListAsync();
+-->
 [!code-csharp[FreeTextTableColumn](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTableColumn)]
 
 ... or multiple columns:
 
+<!--
+var results = await context.Articles
+    .Join(
+        context.Articles.FreeTextTable<Article, int>("veggies", a => new { a.Title, a.Contents }),
+        a => a.Id,
+        ftt => ftt.Key,
+        (a, ftt) => new { Article = a, ftt.Rank })
+    .OrderByDescending(r => r.Rank)
+    .ToListAsync();
+-->
 [!code-csharp[FreeTextTableColumns](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=FreeTextTableColumns)]
 
 This translates to:
@@ -196,18 +231,47 @@ ORDER BY [f].[RANK] DESC
 
 <xref:Microsoft.EntityFrameworkCore.SqlServerQueryableExtensions.ContainsTable*> is the table-valued function version of `Contains()`, supporting the same sophisticated search syntax while also providing ranking information. It also returns <xref:Microsoft.EntityFrameworkCore.Query.FullTextSearchResult`1>, which you join back to the table:
 
+<!--
+var results = await context.Articles
+    .Join(
+        context.Articles.ContainsTable<Article, int>("veggies OR fruits"),
+        a => a.Id,
+        ctt => ctt.Key,
+        (a, ctt) => new { Article = a, ctt.Rank })
+    .OrderByDescending(r => r.Rank)
+    .ToListAsync();
+-->
 [!code-csharp[ContainsTable](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=ContainsTable)]
 
 ### Limiting results
 
 Both table-valued functions support a `topN` parameter to limit the number of results to the top-ranked matches:
 
+<!--
+var results = await context.Articles
+    .Join(
+        context.Articles.FreeTextTable<Article, int>("veggies", a => a.Contents, topN: 10),
+        a => a.Id,
+        ftt => ftt.Key,
+        (a, ftt) => new { Article = a, ftt.Rank })
+    .OrderByDescending(r => r.Rank)
+    .ToListAsync();
+-->
 [!code-csharp[TopN](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=TopN)]
 
 ### Specifying a language
 
 Both table-valued functions support specifying a language term for linguistic matching:
 
+<!--
+var results = await context.Articles
+    .Join(
+        context.Articles.FreeTextTable<Article, int>("veggies", a => a.Contents, languageTerm: "English"),
+        a => a.Id,
+        ftt => ftt.Key,
+        (a, ftt) => new { Article = a, ftt.Rank })
+    .ToListAsync();
+-->
 [!code-csharp[LanguageTerm](../../../../samples/core/SqlServer/FullTextSearch/FullTextSearchSample.cs?name=LanguageTerm)]
 
 ## When to use predicates vs table-valued functions

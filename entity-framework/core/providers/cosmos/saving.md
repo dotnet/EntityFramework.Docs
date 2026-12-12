@@ -26,6 +26,23 @@ Starting with EF 11, the EF Core Azure Cosmos DB provider leverages transactiona
 
 Here is an example of using <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always>, which causes `SaveChangesAsync` to fail because too many operations are attempted:
 
+<!--
+await using var context = new BlogsContext();
+context.Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
+
+// 101 entries exceed the transactional batch item limit of 100.
+context.AddRange(Enumerable.Range(100, 101).Select(i => new Post { Id = i, BlogId = "blog2", Title = $"Post {i}" }));
+
+try
+{
+    await context.SaveChangesAsync();
+}
+catch (InvalidOperationException e)
+{
+    // The changes can't be saved in a single transactional batch, so nothing is saved.
+    Console.WriteLine(e.Message);
+}
+-->
 [!code-csharp[AutoTransactionBehaviorAlways](../../../../samples/core/Cosmos/Saving/SavingSample.cs?name=AutoTransactionBehaviorAlways)]
 
 ### Limitations
@@ -51,10 +68,26 @@ An alternative approach is to use Azure Cosmos DB _bulk execution_, which allows
 
 To allow bulk execution, configure your context using the <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.BulkExecutionAllowed*> option:
 
+<!--
+optionsBuilder.UseCosmos(
+    ConnectionString,
+    databaseName: "SavingDB",
+    options => options.BulkExecutionAllowed());
+-->
 [!code-csharp[BulkExecutionAllowed](../../../../samples/core/Cosmos/Saving/SavingSample.cs?name=BulkExecutionAllowed)]
 
 Transactional batches can't be executed in bulk mode, so operations which EF groups into a transactional batch don't benefit from bulk execution. To use bulk execution, set <xref:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.AutoTransactionBehavior?displayProperty=nameWithType> to <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Never>:
 
+<!--
+await using (var context = new BulkContext(log))
+{
+    // Transactional batches can't be executed in bulk, so disable batching for this context.
+    context.Database.AutoTransactionBehavior = AutoTransactionBehavior.Never;
+
+    context.AddRange(Enumerable.Range(1000, 50).Select(i => new Post { Id = i, BlogId = $"blog{i % 10}", Title = $"Post {i}" }));
+    await context.SaveChangesAsync();
+}
+-->
 [!code-csharp[BulkExecutionNever](../../../../samples/core/Cosmos/Saving/SavingSample.cs?name=BulkExecutionNever)]
 
 If bulk execution is allowed but `AutoTransactionBehavior` isn't set to `Never`, `SaveChangesAsync` throws by default, since the <xref:Microsoft.EntityFrameworkCore.Diagnostics.CosmosEventId.BulkExecutionWithTransactionalBatch?displayProperty=nameWithType> warning is configured to be thrown as an error. If you do intend to use transactional batches in such a context, ignore the warning by calling `ConfigureWarnings(w => w.Ignore(CosmosEventId.BulkExecutionWithTransactionalBatch))` on your <xref:Microsoft.EntityFrameworkCore.DbContextOptionsBuilder>.
@@ -82,6 +115,12 @@ By default, the Azure Cosmos DB .NET SDK manages session tokens automatically wi
 
 To enable manual session token management, configure <xref:Microsoft.EntityFrameworkCore.Infrastructure.CosmosDbContextOptionsBuilder.SessionTokenManagementMode*> when setting up your context:
 
+<!--
+optionsBuilder.UseCosmos(
+    ConnectionString,
+    databaseName: "SavingDB",
+    options => options.SessionTokenManagementMode(SessionTokenManagementMode.SemiAutomatic));
+-->
 [!code-csharp[SessionTokenManagementMode](../../../../samples/core/Cosmos/Saving/SavingSample.cs?name=SessionTokenManagementMode)]
 
 The following <xref:Microsoft.EntityFrameworkCore.Cosmos.Infrastructure.SessionTokenManagementMode> values are available:

@@ -67,6 +67,16 @@ The full sample code for SQLite in-memory testing can be viewed [here](https://g
 
 When testing code that resolves the context from dependency injection, the application's service registration typically configures the context to use the production database system. Since configuring a second provider for the same context doesn't remove the first, the existing registration must be removed before registering the context with SQLite. Starting with EF Core 11, this can be done with <xref:Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.RemoveDbContext*>:
 
+<!--
+var services = new ServiceCollection();
+
+// Register the application's services, including BloggingContext configured to use SQL Server
+new Startup(new ConfigurationBuilder().Build()).ConfigureServices(services);
+
+// Replace the SQL Server registration with one that uses SQLite in-memory
+services.RemoveDbContext<BloggingContext>();
+services.AddDbContext<BloggingContext>(b => b.UseSqlite(_connection));
+-->
 [!code-csharp[Main](../../../samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs?name=ReplaceProvider)]
 
 For details on removing a context's dependency-injection registration before replacing its provider, see [Removing a DbContext registration](xref:core/dbcontext-configuration/index#removing-a-dbcontext-registration). The full sample code can be viewed [here](https://github.com/dotnet/EntityFramework.Docs/blob/main/samples/core/Testing/TestingWithoutTheDatabase/SqliteInMemoryServiceReplacementTest.cs).

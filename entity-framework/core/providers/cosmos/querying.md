@@ -262,6 +262,11 @@ var results = await context.Entities
 
 Starting with EF Core 11, numeric casts and string concatenation with non-string values can be translated to Azure Cosmos DB SQL. Since Azure Cosmos DB doesn't distinguish between integer and floating-point numbers, a numeric cast such as `(double)p.Quantity` is translated by simply removing the cast; this allows using casts in arithmetic expressions that are evaluated on the server:
 
+<!--
+var products = await context.Products
+    .Where(p => (double)p.Quantity / 4 == 2.5)
+    .ToListAsync();
+-->
 [!code-csharp[NumericCasts](../../../../samples/core/Cosmos/Querying/CastsSample.cs?name=NumericCasts)]
 
 This is translated to the following SQL:
@@ -277,6 +282,12 @@ WHERE ((c["Quantity"] / 4) = 2.5)
 
 When a string is concatenated with a non-string value using the `+` operator, the non-string value is converted using the [ToString](/azure/cosmos-db/nosql/query/tostring) function:
 
+<!--
+var labels = await context.Products
+    .Where(p => "Qty: " + p.Quantity == "Qty: 10")
+    .Select(p => p.Code + p.Quantity)
+    .ToListAsync();
+-->
 [!code-csharp[StringConcatenation](../../../../samples/core/Cosmos/Querying/CastsSample.cs?name=StringConcatenation)]
 
 This is translated to the following SQL:

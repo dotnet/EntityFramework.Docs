@@ -35,8 +35,47 @@ Install-Package Microsoft.EntityFrameworkCore.Sqlite
 
 Starting with EF Core 11, the SQLite provider supports <xref:System.Half> properties. `Half` values are stored in `REAL` columns and can be used in queries, as well as in complex types mapped to JSON columns:
 
+<!--
+public class Reading
+{
+    public int Id { get; set; }
+    public required string Sensor { get; set; }
+    public TimeOnly RecordedAt { get; set; }
+    public Half Temperature { get; set; }
+    public required Calibration Calibration { get; set; }
+}
+
+public class Calibration
+{
+    public Half Offset { get; set; }
+}
+-->
 [!code-csharp[Reading](../../../../samples/core/Sqlite/TypesAndFunctions/Program.cs?name=Reading)]
 
+<!--
+context.Add(
+    new Reading
+    {
+        Sensor = "Greenhouse",
+        RecordedAt = new TimeOnly(15, 20, 30),
+        Temperature = (Half)21.5,
+        Calibration = new Calibration { Offset = (Half)(-0.25) }
+    });
+context.Add(
+    new Reading
+    {
+        Sensor = "Cellar",
+        RecordedAt = new TimeOnly(9, 0),
+        Temperature = (Half)12.25,
+        Calibration = new Calibration { Offset = (Half)0.5 }
+    });
+await context.SaveChangesAsync();
+context.ChangeTracker.Clear();
+
+var warmReadings = await context.Readings
+    .Where(r => r.Temperature > (Half)20)
+    .ToListAsync();
+-->
 [!code-csharp[HalfRoundTrip](../../../../samples/core/Sqlite/TypesAndFunctions/Program.cs?name=HalfRoundTrip)]
 
 The query is translated to the following SQL:

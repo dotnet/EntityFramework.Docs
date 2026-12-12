@@ -224,6 +224,16 @@ Excluding the constraint from migrations only affects the database schema create
 
 Some databases contain foreign key values that don't always match an existing principal--for example, when the principal rows are deleted or loaded by a separate process, or when data comes from an external system. In these cases, use <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder.IsConstrained*> (or <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceReferenceBuilder.IsConstrained*> for one-to-one relationships) to tell EF that the relationship isn't backed by a guarantee that the principal exists:
 
+<!--
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Blog>()
+        .HasMany(e => e.Posts)
+        .WithOne(e => e.Blog)
+        .HasForeignKey(e => e.BlogId)
+        .IsConstrained(false);
+}
+-->
 [!code-csharp[UnconstrainedConfig](../../../../samples/core/Modeling/Relationships/ForeignAndPrincipalKeys.cs?name=UnconstrainedConfig)]
 
 An unconstrained relationship has two effects:
@@ -233,6 +243,18 @@ An unconstrained relationship has two effects:
 
 For example, the following code saves a post whose `BlogId` doesn't match any blog, and then queries all posts with their blog names:
 
+<!--
+context.Add(new Blog { Id = 1, Name = "EF Core Blog" });
+context.Add(new Post { Id = 1, Title = "Has a blog", BlogId = 1 });
+context.Add(new Post { Id = 2, Title = "Orphan", BlogId = 42 }); // No blog with this key exists
+context.SaveChanges();
+context.ChangeTracker.Clear();
+
+var posts = context.Posts
+    .OrderBy(p => p.Id)
+    .Select(p => new { p.Title, BlogName = p.Blog.Name })
+    .ToList();
+-->
 [!code-csharp[UnconstrainedOrphan](../../../../samples/core/Modeling/Relationships/ForeignAndPrincipalKeys.cs?name=UnconstrainedOrphan)]
 
 The query uses a `LEFT JOIN`, so both posts are returned, and the blog name for the orphaned post is `null`:
@@ -246,9 +268,6 @@ LEFT JOIN "Blogs" AS "b" ON "p"."BlogId" = "b"."Id"
 With `ExcludeForeignKeyFromMigrations` alone, the same query uses an `INNER JOIN`, and the orphaned post is not returned.
 
 `IsConstrained(false)` doesn't affect change tracking. For example, when a principal of a required relationship is deleted, its tracked dependents are still [cascade deleted](xref:core/saving/cascade-delete) by default.
-
-> [!NOTE]
-> The Azure Cosmos DB provider configures relationships as unconstrained by default, since Azure Cosmos DB doesn't enforce foreign key constraints. This doesn't add support for querying across documents with joins.
 
 ### Indexes for foreign keys
 
