@@ -51,7 +51,7 @@ public static class SavingSample
             Check(await context.Posts.CountAsync() == 3, "Expected three posts.");
         }
 
-        Console.WriteLine("Auto: 3 posts saved in 1 transactional batch.");
+        Console.WriteLine($"{nameof(AutoTransactionBehavior.WhenNeeded)}: 3 posts saved in 1 transactional batch.");
     }
 
     private static async Task AlwaysTransactional()

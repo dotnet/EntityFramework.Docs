@@ -20,9 +20,9 @@ Azure Cosmos DB provides limited support for atomic transactions; this is a comm
 
 Starting with EF 11, the EF Core Azure Cosmos DB provider leverages transactional batches by default whenever possible, providing a best-effort approximation of atomicity (and optimal performance) when saving changes. The batching behavior can be controlled by the <xref:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.AutoTransactionBehavior?displayProperty=nameWithType> property, allowing developers to trade off between performance, consistency guarantees, and failure behavior depending on the application’s needs.
 
-* **Auto** (default) – EF automatically groups operations into transactional batches, which are executed sequentially. If saving fails, any previously successful batches remain committed.
-* **Never** – Transactional batches aren't used, and each operation is performed individually. Unless [bulk execution](#bulk-execution) is enabled, the operations are executed sequentially, in the order they were tracked; this can be slower, especially for large numbers of changes. This was the behavior prior to version 11.
-* **Always** – Requires that all operations can be executed as a single transaction batch; if any operation cannot be included in a batch (see [Limitations](#limitations)), an exception is thrown. This allows you to guarantee full atomicity (and a single roundtrip) when executing `SaveChangesAsync`, but it is then up to you to manually ensure that all operations can be performed in a transactional batch.
+* <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.WhenNeeded> (default) – EF automatically groups operations into transactional batches, which are executed sequentially. If saving fails, any previously successful batches remain committed.
+* <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Never> – Transactional batches aren't used, and each operation is performed individually. Unless [bulk execution](#bulk-execution) is enabled, the operations are executed sequentially, in the order they were tracked; this can be slower, especially for large numbers of changes. This was the behavior prior to version 11.
+* <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> – Requires that all operations can be executed as a single transaction batch; if any operation cannot be included in a batch (see [Limitations](#limitations)), an exception is thrown. This allows you to guarantee full atomicity (and a single roundtrip) when executing `SaveChangesAsync`, but it is then up to you to manually ensure that all operations can be performed in a transactional batch.
 
 Here is an example of using <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always>, which causes `SaveChangesAsync` to fail because too many operations are attempted:
 
@@ -55,7 +55,7 @@ catch (InvalidOperationException e)
 
 Starting with EF Core 11, the Azure Cosmos DB provider can retry transient failures, such as an HTTP 408 timeout, while fetching a query results page or executing transactional batches.
 
-With the default <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Auto> setting in EF Core 11.0.0, the execution strategy can retry the entire save operation, not just the batch that failed. It can resend a batch even after Azure Cosmos DB acknowledged it, which can cause conflicts on inserts. Use <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> if all writes in a save operation must be atomic. Even with a single batch, a timeout can leave its outcome unknown.
+With the default <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.WhenNeeded> setting in EF Core 11.0.0, the execution strategy can retry the entire save operation, not just the batch that failed. It can resend a batch even after Azure Cosmos DB acknowledged it, which can cause conflicts on inserts. Use <xref:Microsoft.EntityFrameworkCore.AutoTransactionBehavior.Always> if all writes in a save operation must be atomic. Even with a single batch, a timeout can leave its outcome unknown.
 
 ## Bulk execution
 
