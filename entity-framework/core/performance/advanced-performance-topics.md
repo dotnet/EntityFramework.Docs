@@ -2,7 +2,7 @@
 title: Advanced Performance Topics - EF Core
 description: Advanced performance topics for Entity Framework Core
 author: SamMonoRT
-ms.date: 11/21/2025
+ms.date: 12/10/2026
 uid: core/performance/advanced-performance-topics
 ms.custom: sfi-ropc-nochange
 ---
@@ -352,4 +352,36 @@ services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
     options.UseMemoryCache(serviceProvider.GetRequiredService<IMemoryCache>());
     options.UseSqlServer(connectionString);
 });
+```
+
+## Getting entries in specific states
+
+<xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType>, added in EF Core 11, returns entries only for entities in the given states. Pass `true` for each of the `added`, `modified`, `deleted`, and `unchanged` parameters to include entities in that state; all of these parameters default to `false`. A generic overload, `GetEntriesForState<TEntity>`, also filters by type in the same way as `Entries<TEntity>`.
+
+Unlike `Entries`, `GetEntriesForState` does not call [DetectChanges](xref:core/change-tracking/change-detection), and so returns entries based on the states currently known to the change tracker. This makes it cheaper to call when many entities are tracked, but changes made directly to entity properties won't be reflected until changes are detected. Call <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.DetectChanges?displayProperty=nameWithType> explicitly first if the results must include such changes. For example:
+
+<!--
+blogs[0].Posts[0].Title = "Announcing EF Core 5.0";
+context.Add(new Post { Title = "What's new in EF Core 11", Content = "..." });
+
+foreach (var entityEntry in context.ChangeTracker.GetEntriesForState<Post>(added: true, modified: true))
+{
+    Console.WriteLine($"Before DetectChanges: '{entityEntry.Entity.Title}' is {entityEntry.State}");
+}
+
+context.ChangeTracker.DetectChanges();
+
+foreach (var entityEntry in context.ChangeTracker.GetEntriesForState<Post>(added: true, modified: true))
+{
+    Console.WriteLine($"After DetectChanges: '{entityEntry.Entity.Title}' is {entityEntry.State}");
+}
+-->
+[!code-csharp[Using_ChangeTracker_GetEntriesForState_1](../../../samples/core/ChangeTracking/AccessingTrackedEntities/Samples.cs?name=Using_ChangeTracker_GetEntriesForState_1)]
+
+The output shows that the modified post is only returned after changes have been detected, while the post that was explicitly added with `Add` is returned both times:
+
+```output
+Before DetectChanges: 'What's new in EF Core 11' is Added
+After DetectChanges: 'What's new in EF Core 11' is Added
+After DetectChanges: 'Announcing EF Core 5.0' is Modified
 ```

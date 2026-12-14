@@ -22,6 +22,7 @@ public class Program
         await Samples.Find_and_FindAsync_2();
 
         await Samples.Using_ChangeTracker_Entries_to_access_all_tracked_entities_1();
+        await Samples.Using_ChangeTracker_GetEntriesForState_1();
 
         await Samples.Using_DbSet_Local_to_query_tracked_entities_1();
         await Samples.Using_DbSet_Local_to_query_tracked_entities_2();

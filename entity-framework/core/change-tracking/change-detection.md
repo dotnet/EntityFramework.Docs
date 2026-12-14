@@ -2,7 +2,7 @@
 title: Change Detection and Notifications - EF Core
 description: Detecting property and relationship changes using DetectChanges or notifications
 author: SamMonoRT
-ms.date: 12/30/2020
+ms.date: 12/10/2026
 uid: core/change-tracking/change-detection
 ---
 
@@ -146,6 +146,8 @@ Local detection of changes for a single entity can be triggered explicitly by ca
 
 > [!NOTE]
 > Local detect changes can miss some changes that a full detection would find. This happens when cascading actions resulting from undetected changes to other entities have an impact on the entity in question. In such situations the application may need to force a full scan of all entities by explicitly calling <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.DetectChanges?displayProperty=nameWithType>.
+
+In contrast, <xref:Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.GetEntriesForState*?displayProperty=nameWithType>, added in EF Core 11, returns entries based on the states currently known to the change tracker without detecting changes. See [Getting entries in specific states](xref:core/performance/advanced-performance-topics#getting-entries-in-specific-states) for an example.
 
 ### Disabling automatic change detection
 

@@ -2,7 +2,7 @@
 title: Modeling - Azure Cosmos DB Provider - EF Core
 description: Configuring the model with the Azure Cosmos DB EF Core Provider
 author: SamMonoRT
-ms.date: 06/09/2026
+ms.date: 12/10/2026
 uid: core/providers/cosmos/modeling
 ---
 # Configuring the model with the EF Core Azure Cosmos DB Provider
@@ -99,7 +99,7 @@ Once your partition key properties are properly configured, you can provide valu
 
 Starting with EF Core 11.0, the Azure Cosmos DB provider emits more of the EF model's index configuration into the container [indexing policy](/azure/cosmos-db/index-policy).
 
-By default, Azure Cosmos DB automatically indexes all properties. You can configure this automatic indexing policy and exclude individual paths:
+By default, Azure Cosmos DB automatically indexes all properties. You can configure this automatic indexing policy using <xref:Microsoft.EntityFrameworkCore.CosmosEntityTypeBuilderExtensions.HasAutomaticIndexing*> and exclude individual paths:
 
 ```csharp
 modelBuilder.Entity<Order>()
@@ -107,7 +107,7 @@ modelBuilder.Entity<Order>()
     .Except("/InternalNotes/?");
 ```
 
-To index only explicitly configured paths, configure indexes with `HasIndex`. Automatic indexing is disabled automatically as soon as any single-property index is defined, so there is no need to call `HasAutomaticIndexing(false)` explicitly:
+To index only explicitly configured paths, configure indexes with <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder`1.HasIndex*>. As soon as any single-property index is defined, automatic indexing of all paths is disabled: the indexing policy includes only the configured paths and excludes the root `/*` path, so there is no need to call `HasAutomaticIndexing(false)` explicitly:
 
 ```csharp
 modelBuilder.Entity<Order>(b =>
@@ -241,6 +241,8 @@ The shadow time-to-live property is then set by [accessing the tracked entity](x
 [!code-csharp[SetTtlShadow](../../../../samples/core/Miscellaneous/NewInEFCore6.Cosmos/CosmosModelConfigurationSample.cs?name=SetTtlShadow)]
 
 ## Embedded entities
+
+Azure Cosmos DB is a document database, and related data is commonly embedded within the same JSON document as its owner. EF supports mapping such embedded data as [owned entity types](xref:core/modeling/owned-entities). Starting with EF Core 11, [complex types](xref:core/modeling/complex-types) are also supported as an alternative for embedded data without its own identity.
 
 > [!NOTE]
 > Related entity types are configured as owned by default. To prevent this for a specific entity type call <xref:Microsoft.EntityFrameworkCore.ModelBuilder.Entity*?displayProperty=nameWithType>.

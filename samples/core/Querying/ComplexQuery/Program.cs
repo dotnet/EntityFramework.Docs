@@ -1,10 +1,13 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 
 namespace EFQuerying.ComplexQuery;
 
 internal class Program
 {
-    private static void Main(string[] args)
+    private static async Task Main(string[] args)
     {
         using (var context = new BloggingContext())
         {
@@ -114,5 +117,117 @@ internal class Program
                         select new { b, p };
             #endregion
         }
+
+        using (var context = new BloggingContext())
+        {
+            await context.Database.EnsureDeletedAsync();
+            await context.Database.EnsureCreatedAsync();
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region LeftJoinOperator
+            var query = context.Set<Person>()
+                .LeftJoin(
+                    context.Blogs,
+                    person => person.PersonId,
+                    blog => blog.OwnerId,
+                    (person, blog) => new { person.Name, Url = blog == null ? null : blog.Url });
+            #endregion
+
+            await PrintAsync(query);
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region FullJoin
+            var query = context.Set<PersonPhoto>()
+                .FullJoin(
+                    context.Set<Person>(),
+                    photo => (int?)photo.PersonPhotoId,
+                    person => person.PhotoId,
+                    (photo, person) => new
+                    {
+                        Caption = photo == null ? null : photo.Caption,
+                        Name = person == null ? null : person.Name
+                    });
+            #endregion
+
+            await PrintAsync(query);
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region GroupJoinFirstOrDefault
+            var query = context.Set<Person>()
+                .GroupJoin(
+                    context.Blogs,
+                    person => person.PersonId,
+                    blog => blog.OwnerId,
+                    (person, blogs) => new
+                    {
+                        person.Name,
+                        Blog = blogs.Select(b => new { b.Url, b.Rating }).FirstOrDefault()
+                    });
+            #endregion
+
+            await PrintAsync(query);
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region GroupByTopRowPerGroup
+            var query = context.Posts
+                .GroupBy(p => p.BlogId)
+                .Select(g => g.OrderByDescending(p => p.Rating).First())
+                .Select(p => new { p.Blog.Url, p.Title, p.Rating });
+            #endregion
+
+            await PrintAsync(query);
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region MaxByMinBy
+            var blogWithMostPosts = await context.Blogs.MaxByAsync(b => b.Posts.Count());
+            var lowestRatedPost = await context.Posts.MinByAsync(p => p.Rating);
+            #endregion
+
+            Console.WriteLine($"MaxBy: {blogWithMostPosts!.Url}, MinBy: {lowestRatedPost!.Title}");
+            Console.WriteLine();
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region ListExists
+            var query = context.Posts
+                .Where(p => p.Tags.Exists(t => t.TagId == "opinion"))
+                .Select(p => p.Title);
+            #endregion
+
+            await PrintAsync(query);
+        }
+
+        using (var context = new BloggingContext())
+        {
+            #region ByteArrayAny
+            var query = context.Set<PersonPhoto>()
+                .Where(p => p.Photo.Any())
+                .Select(p => p.Caption);
+            #endregion
+
+            await PrintAsync(query);
+        }
+    }
+
+    private static async Task PrintAsync<T>(IQueryable<T> query)
+    {
+        Console.WriteLine(query.ToQueryString());
+        foreach (var row in await query.ToListAsync())
+        {
+            Console.WriteLine(row);
+        }
+
+        Console.WriteLine();
     }
 }

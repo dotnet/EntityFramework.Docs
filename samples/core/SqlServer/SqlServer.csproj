@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
+    <!-- VectorSearch() and WithApproximate() are experimental -->
+    <NoWarn>$(NoWarn);EF9105</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
