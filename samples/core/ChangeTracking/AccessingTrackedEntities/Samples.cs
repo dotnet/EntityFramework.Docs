@@ -385,6 +385,37 @@ public static class Samples
         Console.WriteLine();
     }
 
+    public static async Task Using_ChangeTracker_GetEntriesForState_1()
+    {
+        Console.WriteLine($">>>> Sample: {nameof(Using_ChangeTracker_GetEntriesForState_1)}");
+        Console.WriteLine();
+
+        await Helpers.RecreateCleanDatabase();
+        await Helpers.PopulateDatabase();
+
+        using var context = new BlogsContext();
+        var blogs = await context.Blogs.Include(e => e.Posts).ToListAsync();
+
+        #region Using_ChangeTracker_GetEntriesForState_1
+        blogs[0].Posts[0].Title = "Announcing EF Core 5.0";
+        context.Add(new Post { Title = "What's new in EF Core 11", Content = "..." });
+
+        foreach (var entityEntry in context.ChangeTracker.GetEntriesForState<Post>(added: true, modified: true))
+        {
+            Console.WriteLine($"Before DetectChanges: '{entityEntry.Entity.Title}' is {entityEntry.State}");
+        }
+
+        context.ChangeTracker.DetectChanges();
+
+        foreach (var entityEntry in context.ChangeTracker.GetEntriesForState<Post>(added: true, modified: true))
+        {
+            Console.WriteLine($"After DetectChanges: '{entityEntry.Entity.Title}' is {entityEntry.State}");
+        }
+        #endregion
+
+        Console.WriteLine();
+    }
+
     public static async Task Using_DbSet_Local_to_query_tracked_entities_1()
     {
         Console.WriteLine($">>>> Sample: {nameof(Using_DbSet_Local_to_query_tracked_entities_1)}");

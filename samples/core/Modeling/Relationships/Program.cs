@@ -99,6 +99,7 @@ public class Program
         ForeignAndPrincipalKeys.RequiredForeignKey.BuildModels();
         ForeignAndPrincipalKeys.ShadowForeignKey.BuildModels();
         ForeignAndPrincipalKeys.ForeignKeyConstraintName.BuildModels();
+        ForeignAndPrincipalKeys.UnconstrainedRelationship.BuildModels();
         ForeignAndPrincipalKeys.AlternateKeyConfigurationByLambda.BuildModels();
         ForeignAndPrincipalKeys.CompositeAlternateKeyConfigurationByLambda.BuildModels();
         ForeignAndPrincipalKeys.AlternateKeyConfigurationByString.BuildModels();

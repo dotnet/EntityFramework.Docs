@@ -2,7 +2,7 @@
 title: SQLite Database Provider - Spatial Data - EF Core
 description: Using spatial data with the Entity Framework Core SQLite database provider
 author: SamMonoRT
-ms.date: 03/27/2026
+ms.date: 12/10/2026
 uid: core/providers/sqlite/spatial
 ---
 # Spatial Data in the SQLite EF Core Provider
@@ -33,15 +33,15 @@ Replace `Microsoft.EntityFrameworkCore.Sqlite` with `Microsoft.EntityFrameworkCo
 ```xml
 <ItemGroup>
   <!-- Use Sqlite.Core with the system SQLite provider instead of Microsoft.EntityFrameworkCore.Sqlite -->
-  <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.0" />
-  <PackageReference Include="SQLitePCLRaw.provider.sqlite3" Version="2.1.10" />
+  <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="11.0.0" />
+  <PackageReference Include="SQLitePCLRaw.provider.sqlite3" Version="3.0.5" />
 
-  <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.NetTopologySuite" Version="10.0.0" />
+  <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.NetTopologySuite" Version="11.0.0" />
 </ItemGroup>
 ```
 
 > [!NOTE]
-> Starting with EF Core 11 (SQLitePCLRaw 3.0), replace the `SQLitePCLRaw.provider.sqlite3` version with `3.x.x`. See the [breaking changes](xref:core/what-is-new/ef-core-11.0/breaking-changes#sqlite-bundles-removed) for details.
+> EF Core 11 depends on SQLitePCLRaw 3.0, so use a 3.x version of `SQLitePCLRaw.provider.sqlite3`. For EF Core 10 and earlier, use a 2.x version, such as 2.1.10. See the [breaking changes](xref:core/what-is-new/ef-core-11.0/breaking-changes#sqlite-bundles-deprecated) for details.
 
 Then add explicit initialization before using SQLite:
 

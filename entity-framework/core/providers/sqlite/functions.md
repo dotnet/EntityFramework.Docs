@@ -2,7 +2,7 @@
 title: Function Mappings - SQLite Database Provider - EF Core
 description: Function Mappings of the SQLite EF Core database provider
 author: SamMonoRT
-ms.date: 10/22/2026
+ms.date: 12/10/2026
 uid: core/providers/sqlite/functions
 ---
 # Function Mappings of the SQLite EF Core Provider
@@ -102,6 +102,9 @@ dateTime.Second                 | strftime('%S', @dateTime)
 dateTime.Ticks                  | (julianday(@dateTime) - julianday('0001-01-01 00:00:00')) * 864000000000
 dateTime.TimeOfDay              | time(@dateTime)
 dateTime.Year                   | strftime('%Y', @dateTime)
+[timeOnly.Hour](xref:System.TimeOnly.Hour)     | CAST(strftime('%H', @timeOnly) AS INTEGER)                    | EF Core 11.0
+[timeOnly.Minute](xref:System.TimeOnly.Minute) | CAST(strftime('%M', @timeOnly) AS INTEGER)                    | EF Core 11.0
+[timeOnly.Second](xref:System.TimeOnly.Second) | CAST(strftime('%S', @timeOnly) AS INTEGER)                    | EF Core 11.0
 
 > [!NOTE]
 > Some SQL has been simplified for illustration purposes. The actual SQL is more complex to handle a wider range of values.

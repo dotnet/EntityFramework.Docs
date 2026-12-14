@@ -2,7 +2,7 @@
 title: Function Mappings - Microsoft SQL Server Database Provider - EF Core
 description: Function Mappings of the Microsoft SQL Server database provider
 author: SamMonoRT
-ms.date: 08/19/2026
+ms.date: 12/10/2026
 uid: core/providers/sql-server/functions
 ---
 # Function Mappings of the Microsoft SQL Server Provider
@@ -46,6 +46,8 @@ EF.Functions.DataLength(arg) | DATALENGTH(@arg)
 
 .NET                      | SQL                                    | Added in
 ------------------------- | -------------------------------------- | --------
+bool.Parse(value)         | CAST(@value AS bit)                    | EF Core 11.0
+byte.Parse(value)         | CAST(@value AS tinyint)                | EF Core 11.0
 bytes.ToString()          | CONVERT(varchar(100), @bytes)
 byteValue.ToString()      | CONVERT(varchar(3), @byteValue)
 charValue.ToString()      | CONVERT(varchar(1), @charValue)
@@ -60,13 +62,19 @@ Convert.ToString(value)   | CONVERT(nvarchar(max), @value)
 dateOnly.ToString()       | CONVERT(varchar(100), @dateOnly)
 dateTime.ToString()       | CONVERT(varchar(100), @dateTime)
 dateTimeOffset.ToString() | CONVERT(varchar(100), @dateTimeOffset)
+decimal.Parse(value)      | CAST(@value AS decimal(18,2))          | EF Core 11.0
 decimalValue.ToString()   | CONVERT(varchar(100), @decimalValue)
+double.Parse(value)       | CAST(@value AS float)                  | EF Core 11.0
 doubleValue.ToString()    | CONVERT(varchar(100), @doubleValue)
+float.Parse(value)        | CAST(@value AS real)                   | EF Core 11.0
 floatValue.ToString()     | CONVERT(varchar(100), @floatValue)
 guid.ToString()           | CONVERT(varchar(36), @guid)
+int.Parse(value)          | CAST(@value AS int)                    | EF Core 11.0
 intValue.ToString()       | CONVERT(varchar(11), @intValue)
+long.Parse(value)         | CAST(@value AS bigint)                 | EF Core 11.0
 longValue.ToString()      | CONVERT(varchar(20), @longValue)
 sbyteValue.ToString()     | CONVERT(varchar(4), @sbyteValue)
+short.Parse(value)        | CAST(@value AS smallint)               | EF Core 11.0
 shortValue.ToString()     | CONVERT(varchar(6), @shortValue)
 timeOnly.ToString()       | CONVERT(varchar(100), @timeOnly)
 timeSpan.ToString()       | CONVERT(varchar(100), @timeSpan)
@@ -248,8 +256,11 @@ stringValue.TrimStart()                                                 | LTRIM(
 
 .NET                                                              | SQL                                                       | Added in
 ----------------------------------------------------------------- | --------------------------------------------------------- | --------
-EF.Functions.JsonContains(json, searchValue, path?, searchMode?)  | JSON_CONTAINS(@json, @searchValue, @path?, @searchMode?)  | EF 11.0
-EF.Functions.JsonPathExists(json, path)                           | JSON_PATH_EXISTS(@json, @path)                            | EF 11.0
+[EF.Functions.JsonContains(json, searchValue, path?, searchMode?)](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.JsonContains*) | JSON_CONTAINS(@json, @searchValue, @path?, @searchMode?) | EF Core 11.0
+[EF.Functions.JsonPathExists(json, path)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*) | JSON_PATH_EXISTS(@json, @path) | EF Core 11.0
+
+> [!NOTE]
+> `JsonContains()` is experimental, and using it produces the `EF9106` diagnostic. To acknowledge this and suppress the diagnostic, use `#pragma warning disable EF9106` in your code, or add `EF9106` to `<NoWarn>` in your project file. `JSON_CONTAINS()` isn't supported by all SQL Server editions and versions; see the [SQL Server `JSON_CONTAINS()` documentation](/sql/t-sql/functions/json-contains-transact-sql) for details.
 
 ## Miscellaneous functions
 

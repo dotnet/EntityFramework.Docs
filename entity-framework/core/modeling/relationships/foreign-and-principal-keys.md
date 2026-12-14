@@ -1,8 +1,8 @@
-﻿---
+---
 title: Foreign and principal keys in relationships - EF Core
 description: The use and configuration of foreign keys, alternate keys, and primary keys in relationships
 author: SamMonoRT
-ms.date: 03/30/2023
+ms.date: 12/10/2026
 uid: core/modeling/relationships/foreign-and-principal-keys
 ---
 # Foreign and principal keys in relationships
@@ -192,9 +192,9 @@ This can be changed in the model building API using `HasConstraintName`. For exa
 ### Excluding foreign key constraints from migrations
 
 > [!NOTE]
-> This feature is being introduced in EF Core 11, which is currently in preview.
+> This feature was added in EF Core 11.
 
-Sometimes it is useful to have the foreign key relationship represented in the EF model, but without creating the corresponding foreign key constraint in the database. This can happen with legacy databases where constraints don't exist, or in data synchronization scenarios where the order of inserting related entities might temporarily violate referential integrity constraints. In these cases, use `ExcludeForeignKeyFromMigrations` to prevent EF from generating the foreign key constraint in migrations (and `EnsureCreated`):
+Sometimes it is useful to have the foreign key relationship represented in the EF model, but without creating the corresponding foreign key constraint in the database. This can happen with legacy databases where constraints don't exist, or in data synchronization scenarios where the order of inserting related entities might temporarily violate referential integrity constraints. In these cases, use <xref:Microsoft.EntityFrameworkCore.RelationalForeignKeyBuilderExtensions.ExcludeForeignKeyFromMigrations*> to prevent EF from generating the foreign key constraint in migrations (and `EnsureCreated`):
 
 ```csharp
 modelBuilder.Entity<Blog>()
@@ -214,6 +214,60 @@ foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e
     foreignKey.SetIsExcludedFromMigrations(true);
 }
 ```
+
+Excluding the constraint from migrations only affects the database schema created by EF. Queries still assume that the principal of a required relationship always exists, so EF can continue to use an `INNER JOIN` when navigating from a dependent to its principal. If the database can contain dependents whose principal doesn't exist, configure the relationship as unconstrained instead, as described in the next section.
+
+### Unconstrained relationships
+
+> [!NOTE]
+> This feature was added in EF Core 11.
+
+Some databases contain foreign key values that don't always match an existing principal--for example, when the principal rows are deleted or loaded by a separate process, or when data comes from an external system. In these cases, use <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder.IsConstrained*> (or <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceReferenceBuilder.IsConstrained*> for one-to-one relationships) to tell EF that the relationship isn't backed by a guarantee that the principal exists:
+
+<!--
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Blog>()
+        .HasMany(e => e.Posts)
+        .WithOne(e => e.Blog)
+        .HasForeignKey(e => e.BlogId)
+        .IsConstrained(false);
+}
+-->
+[!code-csharp[UnconstrainedConfig](../../../../samples/core/Modeling/Relationships/ForeignAndPrincipalKeys.cs?name=UnconstrainedConfig)]
+
+An unconstrained relationship has two effects:
+
+- EF does not create a foreign key constraint in the database, in the same way as `ExcludeForeignKeyFromMigrations`.
+- Queries treat the principal as possibly missing, even when the foreign key property is non-nullable and the relationship is required. EF uses a `LEFT JOIN` to the principal, and dependents whose principal doesn't exist are still returned.
+
+For example, the following code saves a post whose `BlogId` doesn't match any blog, and then queries all posts with their blog names:
+
+<!--
+context.Add(new Blog { Id = 1, Name = "EF Core Blog" });
+context.Add(new Post { Id = 1, Title = "Has a blog", BlogId = 1 });
+context.Add(new Post { Id = 2, Title = "Orphan", BlogId = 42 }); // No blog with this key exists
+context.SaveChanges();
+context.ChangeTracker.Clear();
+
+var posts = context.Posts
+    .OrderBy(p => p.Id)
+    .Select(p => new { p.Title, BlogName = p.Blog.Name })
+    .ToList();
+-->
+[!code-csharp[UnconstrainedOrphan](../../../../samples/core/Modeling/Relationships/ForeignAndPrincipalKeys.cs?name=UnconstrainedOrphan)]
+
+The query uses a `LEFT JOIN`, so both posts are returned, and the blog name for the orphaned post is `null`:
+
+```sql
+SELECT "p"."Title", "b"."Name" AS "BlogName"
+FROM "Posts" AS "p"
+LEFT JOIN "Blogs" AS "b" ON "p"."BlogId" = "b"."Id"
+```
+
+With `ExcludeForeignKeyFromMigrations` alone, the same query uses an `INNER JOIN`, and the orphaned post is not returned.
+
+`IsConstrained(false)` doesn't affect change tracking. For example, when a principal of a required relationship is deleted, its tracked dependents are still [cascade deleted](xref:core/saving/cascade-delete) by default.
 
 ### Indexes for foreign keys
 

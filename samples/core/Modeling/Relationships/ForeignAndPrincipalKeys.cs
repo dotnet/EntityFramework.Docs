@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -363,6 +364,81 @@ public class ForeignAndPrincipalKeys
                     .WithOne(e => e.Blog)
                     .HasForeignKey(e => e.BlogId)
                     .HasConstraintName("My_BlogId_Constraint");
+            }
+            #endregion
+        }
+    }
+
+    public class UnconstrainedRelationship
+    {
+        public static void BuildModels()
+        {
+            using var context = new BlogContext();
+            Console.WriteLine("Configure a relationship as unconstrained:");
+            Console.WriteLine(context.Model.ToDebugString(indent: 2));
+            Console.WriteLine();
+
+            context.Database.EnsureDeleted();
+            Console.WriteLine(context.Database.GenerateCreateScript());
+            Console.WriteLine();
+            context.Database.EnsureCreated();
+
+            #region UnconstrainedOrphan
+            context.Add(new Blog { Id = 1, Name = "EF Core Blog" });
+            context.Add(new Post { Id = 1, Title = "Has a blog", BlogId = 1 });
+            context.Add(new Post { Id = 2, Title = "Orphan", BlogId = 42 }); // No blog with this key exists
+            context.SaveChanges();
+            context.ChangeTracker.Clear();
+
+            var posts = context.Posts
+                .OrderBy(p => p.Id)
+                .Select(p => new { p.Title, BlogName = p.Blog.Name })
+                .ToList();
+            #endregion
+
+            Console.WriteLine(context.Posts.Select(p => new { p.Title, BlogName = p.Blog.Name }).ToQueryString());
+            Console.WriteLine();
+
+            foreach (var post in posts)
+            {
+                Console.WriteLine($"{post.Title}: {post.BlogName ?? "<null>"}");
+            }
+
+            Debug.Assert(posts.Count == 2 && posts[1].BlogName == null);
+            Console.WriteLine();
+        }
+
+        public class Blog
+        {
+            public int Id { get; set; }
+            public required string Name { get; set; }
+            public List<Post> Posts { get; } = new();
+        }
+
+        public class Post
+        {
+            public int Id { get; set; }
+            public required string Title { get; set; }
+            public int BlogId { get; set; }
+            public Blog Blog { get; set; } = null!;
+        }
+
+        public class BlogContext : DbContext
+        {
+            public DbSet<Blog> Blogs => Set<Blog>();
+            public DbSet<Post> Posts => Set<Post>();
+
+            protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+                => optionsBuilder.UseSqlite($"DataSource = UnconstrainedRelationship{GetType().Name}.db");
+
+            #region UnconstrainedConfig
+            protected override void OnModelCreating(ModelBuilder modelBuilder)
+            {
+                modelBuilder.Entity<Blog>()
+                    .HasMany(e => e.Posts)
+                    .WithOne(e => e.Blog)
+                    .HasForeignKey(e => e.BlogId)
+                    .IsConstrained(false);
             }
             #endregion
         }
