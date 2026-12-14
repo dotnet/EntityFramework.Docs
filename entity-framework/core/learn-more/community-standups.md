@@ -231,7 +231,7 @@ Featuring:
 
 Links:
 
-- jb24-DbFactory - https://jobbots24.de/#section3
+- jb24-DbFactory (link broken)
 
 <a name="Mar19_2026"></a>
 
