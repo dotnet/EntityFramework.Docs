@@ -225,13 +225,13 @@ Join us for a stream where Klaus Kirchhoff introduces "Lightweight Framework to 
 
 Featuring:
 
-- [Klaus Kirchhoff](https://jobbots24.de/) (Special guest)
+- Klaus Kirchhoff (Special guest)
 - [Jiri Cincura](https://www.tabsoverspaces.com/) (Host)
 - [Shay Rojansky](https://www.roji.org/) (Host)
 
 Links:
 
-- [jb24-DbFactory](https://jobbots24.de/#section3)
+- jb24-DbFactory - https://jobbots24.de/#section3
 
 <a name="Mar19_2026"></a>
 
