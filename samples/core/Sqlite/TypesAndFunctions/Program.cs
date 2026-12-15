@@ -17,6 +17,7 @@ public static class Program
             {
                 Sensor = "Greenhouse",
                 RecordedAt = new TimeOnly(15, 20, 30),
+                RequiresReview = true,
                 Temperature = (Half)21.5,
                 Calibration = new Calibration { Offset = (Half)(-0.25) }
             });
@@ -50,6 +51,15 @@ public static class Program
         Console.WriteLine($"Afternoon readings: {string.Join(", ", afternoonReadings)}");
         Check(afternoonReadings.Single() == "Greenhouse");
 
+        #region PartialIndexQuery
+        var readingsToReview = await context.Readings
+            .Where(r => r.RequiresReview)
+            .OrderBy(r => r.RecordedAt)
+            .ToListAsync();
+        #endregion
+
+        Check(readingsToReview.Single().Sensor == "Greenhouse");
+
         // Microsoft.Data.Sqlite also binds and reads Half values directly.
         var connection = (SqliteConnection)context.Database.GetDbConnection();
         await connection.OpenAsync();
@@ -81,7 +91,15 @@ public class SensorContext : DbContext
             .LogTo(Console.WriteLine, Microsoft.Extensions.Logging.LogLevel.Information);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
-        => modelBuilder.Entity<Reading>().ComplexProperty(r => r.Calibration, b => b.ToJson());
+    {
+        modelBuilder.Entity<Reading>().ComplexProperty(r => r.Calibration, b => b.ToJson());
+
+        #region PartialIndex
+        modelBuilder.Entity<Reading>()
+            .HasIndex(r => r.RecordedAt)
+            .HasFilter("\"RequiresReview\"");
+        #endregion
+    }
 }
 
 #region Reading
@@ -90,6 +108,7 @@ public class Reading
     public int Id { get; set; }
     public required string Sensor { get; set; }
     public TimeOnly RecordedAt { get; set; }
+    public bool RequiresReview { get; set; }
     public Half Temperature { get; set; }
     public required Calibration Calibration { get; set; }
 }
