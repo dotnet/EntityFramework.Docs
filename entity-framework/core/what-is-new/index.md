@@ -12,6 +12,7 @@ uid: core/what-is-new/index
 
 | Release                                                                                | Target framework  | Supported until           | Links                                                                                                                                                                                  |
 |----------------------------------------------------------------------------------------|-------------------|---------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [EF Core 11.0](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore)           | .NET 11           | November 14, 2028         | [What's new](xref:core/what-is-new/ef-core-11.0/whatsnew) / [Breaking changes](xref:core/what-is-new/ef-core-11.0/breaking-changes)                     |
 | [EF Core 10.0](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore)           | .NET 10           | November 10, 2028         | [What's new](xref:core/what-is-new/ef-core-10.0/whatsnew) / [Breaking changes](xref:core/what-is-new/ef-core-10.0/breaking-changes)                                                      |
 | [EF Core 9.0](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore)            | .NET 8            | November 10, 2026         | [What's new](xref:core/what-is-new/ef-core-9.0/whatsnew) / [Breaking changes](xref:core/what-is-new/ef-core-9.0/breaking-changes)                                                      |
 | [EF Core 8.0](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore)            | .NET 8            | November 10, 2026         | [What's new](xref:core/what-is-new/ef-core-8.0/whatsnew) / [Breaking changes](xref:core/what-is-new/ef-core-8.0/breaking-changes)                                                      |
@@ -48,4 +49,4 @@ See the [release planning process](xref:core/what-is-new/release-planning) for m
 
 ## EF Core 11.0
 
-The next planned stable release is **EF Core 11.0**, or just **EF11**, scheduled for **November 2026**.
+**EF Core 11.0**, or just **EF11**, is the latest stable release. It shipped in November 2026 and aligns with .NET 11. See [What's new in EF Core 11.0](xref:core/what-is-new/ef-core-11.0/whatsnew) for the features in this release and [Breaking changes in EF Core 11.0](xref:core/what-is-new/ef-core-11.0/breaking-changes) for the changes that may need attention when upgrading.
