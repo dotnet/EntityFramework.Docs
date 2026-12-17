@@ -105,6 +105,13 @@ dateTime.Year                   | strftime('%Y', @dateTime)
 [timeOnly.Hour](xref:System.TimeOnly.Hour)     | CAST(strftime('%H', @timeOnly) AS INTEGER)                    | EF Core 11.0
 [timeOnly.Minute](xref:System.TimeOnly.Minute) | CAST(strftime('%M', @timeOnly) AS INTEGER)                    | EF Core 11.0
 [timeOnly.Second](xref:System.TimeOnly.Second) | CAST(strftime('%S', @timeOnly) AS INTEGER)                    | EF Core 11.0
+[timeOnly.Millisecond](xref:System.TimeOnly.Millisecond) | CAST(substr(@timeOnly \|\| '0000000', 10, 3) AS INTEGER) | EF Core 12.0
+[timeOnly.Microsecond](xref:System.TimeOnly.Microsecond) | CAST(substr(@timeOnly \|\| '0000000', 13, 3) AS INTEGER) | EF Core 12.0
+[timeOnly.Nanosecond](xref:System.TimeOnly.Nanosecond) | CAST(substr(@timeOnly \|\| '0000000', 16, 1) AS INTEGER) * 100 | EF Core 12.0
+timeOnly.AddHours(value)        | ef_time_add(@timeOnly, CAST(@value * 36000000000.0 AS INTEGER)) | EF Core 12.0
+timeOnly.AddMinutes(value)      | ef_time_add(@timeOnly, CAST(@value * 600000000.0 AS INTEGER))   | EF Core 12.0
+TimeOnly.FromDateTime(dateTime) | ef_time(@dateTime)                                              | EF Core 12.0
+dateOnly.ToDateTime(timeOnly)   | ef_datetime(@dateOnly, @timeOnly)                               | EF Core 12.0
 
 > [!NOTE]
 > Some SQL has been simplified for illustration purposes. The actual SQL is more complex to handle a wider range of values.
