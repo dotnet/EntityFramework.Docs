@@ -233,6 +233,30 @@ ORDER BY [b].[Price]
 
 In this case, the GroupBy operator doesn't translate directly to a `GROUP BY` clause in the SQL, but instead, EF Core creates the groupings after the results are returned from the server.
 
+### Concatenated groupings
+
+Starting with EF Core 12, `Concat` can combine groupings with different keys, as long as each branch is an ordinary `GroupBy` aggregation. This is useful for computing subtotals and totals in one query. Each branch groups by the key members it needs and sets the others to a `null` constant, so that all branches project the same result type:
+
+```csharp
+var byBlogAndAuthor = context.Posts.GroupBy(p => new { BlogId = (int?)p.BlogId, AuthorId = (int?)p.AuthorId, Rating = (int?)null });
+var byRating = context.Posts.GroupBy(p => new { BlogId = (int?)null, AuthorId = (int?)null, Rating = (int?)p.Rating });
+
+var result = byBlogAndAuthor.Concat(byRating)
+    .Select(g => new { g.Key.BlogId, g.Key.AuthorId, g.Key.Rating, Count = g.Count() });
+```
+
+On SQL Server, when the branches group the same source and differ only in which key members are `null`, EF Core translates the whole query to a single `GROUP BY GROUPING SETS` clause:
+
+```sql
+SELECT [p].[BlogId], [p].[AuthorId], [p].[Rating], COUNT(*) AS [Count]
+FROM [Posts] AS [p]
+GROUP BY GROUPING SETS (([p].[BlogId], [p].[AuthorId]), ([p].[Rating]))
+```
+
+Other providers translate each branch as its own `GROUP BY` query and combine the branches with `UNION ALL`. A `Where` applied after `Concat` applies to each branch, so it becomes a `HAVING` clause in each one.
+
+`Union` over groupings still isn't translated, and operators between `Concat` and `Select`, such as `OrderBy`, `Distinct`, or `Take`, still aren't supported.
+
 ### Top row per group
 
 A common pattern is to select a single row from each group, such as the highest-rated post of each blog, by ordering the group and taking its first element. Starting with EF Core 11, further operators, such as navigation access, can be composed over the result:
