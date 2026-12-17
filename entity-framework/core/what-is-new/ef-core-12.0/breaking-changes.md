@@ -19,7 +19,46 @@ This page documents API and behavior changes that have the potential to break ex
 
 | **Breaking change**                                                                                  | **Impact** |
 |:---------------------------------------------------------------------------------------------------- | -----------|
+| [Change-tracking proxies throw when a mapped property setter can't be overridden](#proxy-non-visible-setter) | Medium     |
 | [`migrations add --output-dir` now also places the model snapshot](#migrations-snapshot-output-dir) | Low        |
+
+## Medium-impact changes
+
+<a name="proxy-non-visible-setter"></a>
+
+### Change-tracking proxies throw when a mapped property setter can't be overridden
+
+[Tracking Issue #39589](https://github.com/dotnet/efcore/issues/39589)
+
+#### Old behavior
+
+When change-tracking proxies are enabled with `UseChangeTrackingProxies`, a mapped property whose setter can't be overridden by the proxy passed model validation. For example, `public virtual string Name { get; internal set; }` wasn't overridden, so changes made through that setter weren't detected and were silently not saved. The same applied to `init` setters that aren't visible to the proxy.
+
+#### New behavior
+
+Starting with EF Core 12.0, model validation throws an `InvalidOperationException` when change-tracking proxies are used and the setter of a mapped scalar property, or of the mapped indexer property, isn't visible to the proxy assembly `DynamicProxyGenAssembly2`. Key properties and properties on owned types are validated like any other property.
+
+This also applies when the model is built at design time, for example by `dotnet ef migrations add` or `dotnet ef dbcontext optimize`. A compiled model that was generated before this change keeps failing validation until it is regenerated.
+
+The following aren't validated, because the setter isn't intercepted or the change is never saved:
+
+- entity types that raise both change notifications themselves;
+- keyless entity types;
+- properties that are never saved, such as computed columns and row versions.
+
+Lazy-loading proxies aren't affected, because they don't intercept scalar properties. Getter-only properties are still skipped.
+
+#### Why
+
+Changes made through a setter that the proxy couldn't override were never tracked, so they were lost without any error. Validating the model reports the problem when the model is built instead of when data is silently lost.
+
+#### Mitigations
+
+If your application uses change-tracking proxies, check whether any mapped property has a setter that isn't `public`, `protected`, or `protected internal`, including keys and the indexer. For each one, choose one of the following:
+
+- Make the setter visible to the proxy assembly: make it `public`, `protected`, or `protected internal`, or add `[assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]` to the assembly that declares the entity type. A strong-named assembly must specify the proxy assembly's public key.
+- Implement `INotifyPropertyChanged` and `INotifyPropertyChanging` on the entity type, so the proxy doesn't need to override the setter.
+- If you use compiled models, regenerate them. A compiled model generated before this change isn't validated until it's regenerated.
 
 ## Low-impact changes
 
