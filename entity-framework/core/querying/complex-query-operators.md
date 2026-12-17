@@ -184,6 +184,14 @@ ORDER BY [p].[Rating]
 > [!NOTE]
 > Translation of `MaxBy` and `MinBy` was added in EF Core 11.
 
+To count the elements for each distinct key, use <xref:System.Linq.Queryable.CountBy*>. It returns a sequence of `KeyValuePair<TKey, int>`, where `Key` is the key value and `Value` is the number of elements with that key. Starting with EF Core 12.0, EF Core translates `CountBy` to a SQL `GROUP BY` with `COUNT(*)`, in the same way as a `GroupBy` followed by `Count()`:
+
+```csharp
+var ordersPerCustomer = context.Orders.CountBy(o => o.CustomerId);
+```
+
+Operators composed after `CountBy` can use the `Key` and `Value` members of the result. For example, `OrderByDescending(e => e.Value)` translates to `ORDER BY COUNT(*) DESC`, and `Where(e => e.Value > 40)` translates to a `HAVING` clause. The overload that takes an `IEqualityComparer<TKey>` isn't translated.
+
 Some aggregate functions allow their input to be composed. Depending on the provider, `Where` can filter the input, `OrderBy` can specify its ordering, and `Distinct` can remove duplicates. The following query illustrates these shapes:
 
 ```csharp
