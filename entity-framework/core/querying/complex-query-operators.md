@@ -368,3 +368,29 @@ WHERE DATALENGTH([p].[Photo]) > 0
 ```
 
 On SQLite, it translates to `length("p"."Photo") > 0`.
+
+## Taking and skipping from the end
+
+The LINQ <xref:System.Linq.Queryable.TakeLast*> and <xref:System.Linq.Queryable.SkipLast*> operators return the last elements of a query, or all but the last elements. EF Core translates them by reversing the ordering, applying the row limit, and then restoring the original ordering in an outer query:
+
+```csharp
+var lastEmployees = await context.Employees
+    .OrderBy(e => e.EmployeeID)
+    .TakeLast(3)
+    .ToListAsync();
+```
+
+```sql
+SELECT [e0].[EmployeeID], [e0].[City], [e0].[Country], [e0].[FirstName], [e0].[ReportsTo], [e0].[Title]
+FROM (
+    SELECT TOP(3) [e].[EmployeeID], [e].[City], [e].[Country], [e].[FirstName], [e].[ReportsTo], [e].[Title]
+    FROM [Employees] AS [e]
+    ORDER BY [e].[EmployeeID] DESC
+) AS [e0]
+ORDER BY [e0].[EmployeeID]
+```
+
+Relational databases need an ordering on the source, since the ordering is reversed to select the elements. Without one, translation fails. On Azure Cosmos DB, applying these operators after `Skip` or `Take` throws an exception.
+
+> [!NOTE]
+> Translation of `TakeLast` and `SkipLast` was added in EF Core 12.
