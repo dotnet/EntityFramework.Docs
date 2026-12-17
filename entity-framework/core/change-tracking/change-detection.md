@@ -367,7 +367,7 @@ EF Core can dynamically generate proxy types that implement <xref:System.Compone
 -->
 [!code-csharp[OnConfiguring](../../../samples/core/ChangeTracking/ChangeDetectionAndNotifications/ChangeTrackingProxiesSamples.cs?name=OnConfiguring)]
 
-Creating a dynamic proxy involves creating a new, dynamic .NET type (using the [Castle.Core](https://www.nuget.org/packages/Castle.Core/) proxies implementation), which inherits from the entity type and then overrides all property setters. Entity types for proxies must therefore be types that can be inherited from and must have properties that can be overridden. Also, collection navigations created explicitly must implement <xref:System.Collections.Specialized.INotifyCollectionChanged> For example:
+Creating a dynamic proxy involves creating a new, dynamic .NET type (using the [Castle.Core](https://www.nuget.org/packages/Castle.Core/) proxies implementation), which inherits from the entity type and then overrides all property setters. Entity types for proxies must therefore be types that can be inherited from and must have properties that can be overridden. Starting with EF Core 12.0, model validation throws if the setter of a mapped property, or of the mapped indexer, isn't visible to the proxy assembly, because changes made through such a setter couldn't be tracked. See [Breaking changes in EF Core 12](xref:core/what-is-new/ef-core-12.0/breaking-changes) for details. Also, collection navigations created explicitly must implement <xref:System.Collections.Specialized.INotifyCollectionChanged> For example:
 
 <!--
     public class Blog
