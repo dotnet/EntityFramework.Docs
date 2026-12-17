@@ -19,7 +19,40 @@ This page documents API and behavior changes that have the potential to break ex
 
 | **Breaking change**                                                                                  | **Impact** |
 |:---------------------------------------------------------------------------------------------------- | -----------|
+| [Value converters and JSON reader/writers can receive the current `DbContext`](#value-converter-dbcontext) | Medium |
 | [`migrations add --output-dir` now also places the model snapshot](#migrations-snapshot-output-dir) | Low        |
+
+## Medium-impact changes
+
+<a name="value-converter-dbcontext"></a>
+
+### Value converters and JSON reader/writers can receive the current `DbContext`
+
+[Tracking Issue #12205](https://github.com/dotnet/efcore/issues/12205)
+
+#### Old behavior
+
+Value conversion delegates received only the value being converted. `ValueConverter<TModel, TProvider>` exposed `ConvertToProviderExpression` and `ConvertFromProviderExpression` as `Expression<Func<TModel, TProvider>>` and `Expression<Func<TProvider, TModel>>`, and `ConvertToProviderTyped` and `ConvertFromProviderTyped` had the matching `Func` types. Custom `JsonValueReaderWriter<TValue>` implementations overrode `FromJsonTyped(ref Utf8JsonReaderManager, object?)` and `ToJsonTyped(Utf8JsonWriter, TValue)`.
+
+#### New behavior
+
+Conversions can now accept a `DbContext?` parameter. It contains the current context when one is available and is `null` otherwise. Converters created with the existing one-parameter lambdas are unchanged.
+
+The following members have new types or signatures:
+
+- `ValueConverter<TModel, TProvider>.ConvertToProviderExpression`, `ConvertFromProviderExpression`, `ConvertToProviderTyped`, and `ConvertFromProviderTyped` use types that include a `DbContext?` parameter. Code that reads these members must be updated.
+- `JsonValueReaderWriter<TValue>` declares the abstract overloads `FromJsonTyped(ref Utf8JsonReaderManager, DbContext? context = null, object? existingObject = null)` and `ToJsonTyped(Utf8JsonWriter, TValue, DbContext? context = null)`. The overloads without a context are now `virtual` and obsolete.
+- The non-generic `FromJson`, `ToJson`, `FromJsonString`, and `ToJsonString` methods have overloads that accept a `DbContext?`. The overloads without it are obsolete.
+
+#### Why
+
+Converters previously had no way to use state held by the context, so conversions that depended on context state needed workarounds. Passing the context to conversions removes that limitation.
+
+#### Mitigations
+
+- Custom `JsonValueReaderWriter<TValue>` implementations must override the new `FromJsonTyped` and `ToJsonTyped` overloads that accept a `DbContext? context` parameter. Remove the overrides of the obsolete overloads. The context can be `null`, so handle that case.
+- Code that reads the converter expressions or typed delegates listed above must be updated for the new `DbContext?` parameter.
+- Existing converters that use one-parameter lambdas need no changes.
 
 ## Low-impact changes
 
