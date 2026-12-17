@@ -20,6 +20,7 @@ This page documents API and behavior changes that have the potential to break ex
 | **Breaking change**                                                                                  | **Impact** |
 |:---------------------------------------------------------------------------------------------------- | -----------|
 | [`migrations add --output-dir` now also places the model snapshot](#migrations-snapshot-output-dir) | Low        |
+| [`ReaderColumn<T>.GetFieldValue` is now a method](#reader-column-getfieldvalue)                     | Low        |
 
 ## Low-impact changes
 
@@ -53,3 +54,26 @@ The `--output-dir` option is documented as the directory to put the generated fi
 
 - If you pass a different `--output-dir` for each batch of migrations, for example `Migrations/2025` and then `Migrations/2026`, delete the previous snapshot file after each `migrations add`, or use the same output directory for every migration. Omit `--output-dir` to keep new files beside the existing ones.
 - If your project lists compile items explicitly, include the new snapshot file and remove the old one.
+
+<a name="reader-column-getfieldvalue"></a>
+
+### `ReaderColumn<T>.GetFieldValue` is now a method
+
+[Issue #39880](https://github.com/dotnet/efcore/issues/39880)
+
+#### Old behavior
+
+<xref:Microsoft.EntityFrameworkCore.Storage.ReaderColumn`1> exposed `GetFieldValue` as a read-only property of type `Func<DbDataReader, int[], T>`. Code could read the property and invoke the returned delegate.
+
+#### New behavior
+
+`GetFieldValue` is now a method, `T GetFieldValue(DbDataReader reader, int ordinal, int[] indexMap)`, which takes the physical ordinal of the column. The property has been removed. An obsolete overload, `T GetFieldValue(DbDataReader reader, int[] indexMap)`, remains and forwards to the new method. Existing source calls such as `column.GetFieldValue(reader, indexMap)` still compile, but they produce an obsolescence warning. Assemblies compiled against the removed property getter must be recompiled.
+
+#### Why
+
+Buffered queries previously compiled a separate reader delegate for each projected column. Columns that use a standard `DbDataReader` getter, such as `GetInt32`, now read the value directly using the column's ordinal, so they no longer need a compiled delegate. This reduces the memory and time needed to compile and cache buffered queries. The `ReaderColumn` APIs are part of the experimental precompiled query support described in [NativeAOT and precompiled queries](xref:core/performance/nativeaot-and-precompiled-queries).
+
+#### Mitigations
+
+- Replace delegate-style use of the property with `column.GetFieldValue(reader, ordinal, indexMap)`, passing the physical ordinal of the column.
+- Recompile any custom provider or precompiled query code that references `ReaderColumn<T>.GetFieldValue`.
