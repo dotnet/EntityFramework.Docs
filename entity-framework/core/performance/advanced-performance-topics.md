@@ -232,6 +232,16 @@ protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         .UseSqlite(@"Data Source=test.db");
 ```
 
+### Compiled models with conflicting type names
+
+Generated compiled model code refers to types such as `Object`, `Version`, and `TimeZoneInfo`. If an entity type in your model has the same simple name as one of these types, the generated code can fail to compile with error CS0104 (*ambiguous reference*). Starting with EF Core 12.0, pass `--fully-qualify-types` (or `-q`) to `dotnet ef dbcontext optimize`, or `-FullyQualifyTypes` to `Optimize-DbContext`, to write every type name in the compiled model fully qualified, for example `global::System.Version`:
+
+```dotnetcli
+dotnet ef dbcontext optimize --fully-qualify-types
+```
+
+This option is opt-in and doesn't change the generated code when it isn't specified. It affects only the compiled model; [precompiled queries](xref:core/performance/nativeaot-and-precompiled-queries) are not affected. It can't be combined with `--no-scaffold`.
+
 ### Compiled model bootstrapping
 
 It is typically not necessary to look at the generated bootstrapping code. However, sometimes it can be useful to customize the model or its loading. The bootstrapping code looks something like this:
