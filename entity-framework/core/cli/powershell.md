@@ -217,6 +217,7 @@ Parameters:
 | <nobr>`-Force`</nobr>               | Revert the migration (roll back the changes that were applied to the database).                              |
 | <nobr>`-Connection <String>`</nobr> | The connection string to the database. Defaults to the one specified in `AddDbContext` or `OnConfiguring`. Added in EF Core 11. |
 | <nobr>`-Offline`</nobr>             | Remove the migration without connecting to the database. Added in EF Core 11.                                |
+| <nobr>`-OutputDir <String>`</nobr>  | An additional directory to look for the migration, designer, and snapshot files in, for when they're not under the project directory. Paths are relative to the project directory. Added in EF Core 12. |
 
 The [common parameters](#common-parameters) are listed above.
 

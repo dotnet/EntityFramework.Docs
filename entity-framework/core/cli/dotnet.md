@@ -419,6 +419,7 @@ Options:
 | <nobr>`--force`</nobr>                   | <nobr>`-f`</nobr> | Revert the latest migration, rolling back both code and database changes that were done for the latest migration. Continues to roll back only the code changes if an error occurs while connecting to the database. |
 | <nobr>`--connection <CONNECTION>`</nobr> |                   | The connection string to the database. Defaults to the one specified in `AddDbContext` or `OnConfiguring`. Added in EF Core 11. |
 | <nobr>`--offline`</nobr>                 |                   | Remove the migration without connecting to the database. Added in EF Core 11.                        |
+| <nobr>`--output-dir <PATH>`</nobr>       | `-o`              | An additional directory to look for the migration, designer, and snapshot files in, for when they're not under the project directory. Paths are relative to the target project or file-based app directory. Added in EF Core 12. |
 
 The [common options](#common-options) are listed above.
 
