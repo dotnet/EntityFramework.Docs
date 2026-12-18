@@ -256,8 +256,12 @@ stringValue.TrimStart()                                                 | LTRIM(
 
 .NET                                                              | SQL                                                       | Added in
 ----------------------------------------------------------------- | --------------------------------------------------------- | --------
+[EF.Functions.IsJson(value)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.IsJson*) | ISJSON(@value) = 1 | EF Core 12.0
 [EF.Functions.JsonContains(json, searchValue, path?, searchMode?)](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.JsonContains*) | JSON_CONTAINS(@json, @searchValue, @path?, @searchMode?) | EF Core 11.0
 [EF.Functions.JsonPathExists(json, path)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*) | JSON_PATH_EXISTS(@json, @path) | EF Core 11.0
+
+> [!NOTE]
+> `IsJson()` is translated only when the database compatibility level is 130 (SQL Server 2016) or later. `ISJSON()` isn't available on earlier compatibility levels.
 
 > [!NOTE]
 > `JsonContains()` is experimental, and using it produces the `EF9106` diagnostic. To acknowledge this and suppress the diagnostic, use `#pragma warning disable EF9106` in your code, or add `EF9106` to `<NoWarn>` in your project file. `JSON_CONTAINS()` isn't supported by all SQL Server editions and versions; see the [SQL Server `JSON_CONTAINS()` documentation](/sql/t-sql/functions/json-contains-transact-sql) for details.

@@ -327,6 +327,8 @@ var withPostCode = await context.Customers
     .ToListAsync();
 ```
 
+Starting with EF Core 12.0, `EF.Functions.IsJson` can also be used with these JSON-mapped complex types to check whether the value is valid JSON. See [SQL Server function mappings](xref:core/providers/sql-server/functions) and [SQLite function mappings](xref:core/providers/sqlite/functions) for database support.
+
 ## Limitations
 
 Complex types are designed for modeling value objects, and intentionally do not support every capability of entity types. The main limitations are:
