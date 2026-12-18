@@ -2,7 +2,7 @@
 title: Function Mappings - SQLite Database Provider - EF Core
 description: Function Mappings of the SQLite EF Core database provider
 author: SamMonoRT
-ms.date: 12/10/2026
+ms.date: 12/17/2026
 uid: core/providers/sqlite/functions
 ---
 # Function Mappings of the SQLite EF Core Provider
@@ -21,8 +21,10 @@ group.Count()                                         | COUNT(*)
 group.LongCount()                                     | COUNT(*)
 group.Max(x => x.Property)                            | MAX(Property)
 group.Max(x => x.DecimalProperty)                     | ef_max(DecimalProperty)            | EF Core 10.0
+group.Max(x => x.TimeSpanProperty)                    | ef_timespan(MAX(ef_ticks(TimeSpanProperty))) | EF Core 12.0
 group.Min(x => x.Property)                            | MIN(Property)
 group.Min(x => x.DecimalProperty)                     | ef_min(DecimalProperty)            | EF Core 10.0
+group.Min(x => x.TimeSpanProperty)                    | ef_timespan(MIN(ef_ticks(TimeSpanProperty))) | EF Core 12.0
 group.Sum(x => x.Property)                            | SUM(Property)
 group.Sum(x => x.DecimalProperty)                     | ef_sum(DecimalProperty)            | EF Core 9.0
 string.Concat(group.Select(x => x.Property))          | group_concat(Property, '')
@@ -105,6 +107,41 @@ dateTime.Year                   | strftime('%Y', @dateTime)
 [timeOnly.Hour](xref:System.TimeOnly.Hour)     | CAST(strftime('%H', @timeOnly) AS INTEGER)                    | EF Core 11.0
 [timeOnly.Minute](xref:System.TimeOnly.Minute) | CAST(strftime('%M', @timeOnly) AS INTEGER)                    | EF Core 11.0
 [timeOnly.Second](xref:System.TimeOnly.Second) | CAST(strftime('%S', @timeOnly) AS INTEGER)                    | EF Core 11.0
+
+> [!NOTE]
+> Some SQL has been simplified for illustration purposes. The actual SQL is more complex to handle a wider range of values.
+
+## TimeSpan functions
+
+`TimeSpan` values are stored as text, so these translations convert them to integer ticks (`ef_ticks`) and back (`ef_timespan`).
+
+.NET                                  | SQL                                                                        | Added in
+------------------------------------- | -------------------------------------------------------------------------- | --------
+timeSpan.Ticks                        | ef_ticks(@timeSpan)                                                        | EF Core 12.0
+timeSpan.Days                         | ef_ticks(@timeSpan) / 864000000000                                         | EF Core 12.0
+timeSpan.Hours                        | (ef_ticks(@timeSpan) / 36000000000) % 24                                   | EF Core 12.0
+timeSpan.Minutes                      | (ef_ticks(@timeSpan) / 600000000) % 60                                     | EF Core 12.0
+timeSpan.Seconds                      | (ef_ticks(@timeSpan) / 10000000) % 60                                      | EF Core 12.0
+timeSpan.Milliseconds                 | (ef_ticks(@timeSpan) / 10000) % 1000                                       | EF Core 12.0
+timeSpan.TotalDays                    | CAST(ef_ticks(@timeSpan) AS REAL) / 864000000000.0                         | EF Core 12.0
+timeSpan.TotalHours                   | CAST(ef_ticks(@timeSpan) AS REAL) / 36000000000.0                          | EF Core 12.0
+timeSpan.TotalMinutes                 | CAST(ef_ticks(@timeSpan) AS REAL) / 600000000.0                            | EF Core 12.0
+timeSpan.TotalSeconds                 | CAST(ef_ticks(@timeSpan) AS REAL) / 10000000.0                             | EF Core 12.0
+timeSpan.TotalMilliseconds            | CAST(ef_ticks(@timeSpan) AS REAL) / 10000.0                                | EF Core 12.0
+timeSpan.Duration()                   | ef_timespan(abs(ef_ticks(@timeSpan)))                                      | EF Core 12.0
+timeSpan.Negate()                     | ef_timespan(-ef_ticks(@timeSpan))                                          | EF Core 12.0
+-timeSpan                             | ef_timespan(-ef_ticks(@timeSpan))                                          | EF Core 12.0
+timeSpan1 + timeSpan2                 | ef_timespan(ef_ticks(@timeSpan1) + ef_ticks(@timeSpan2))                   | EF Core 12.0
+timeSpan1 - timeSpan2                 | ef_timespan(ef_ticks(@timeSpan1) - ef_ticks(@timeSpan2))                   | EF Core 12.0
+timeSpan1 / timeSpan2                 | CAST(ef_ticks(@timeSpan1) AS REAL) / CAST(ef_ticks(@timeSpan2) AS REAL)   | EF Core 12.0
+timeSpan * d                          | ef_timespan(CAST(ef_round(CAST(ef_ticks(@timeSpan) AS REAL) * @d) AS INTEGER)) | EF Core 12.0
+timeSpan / d                          | ef_timespan(CAST(ef_round(CAST(ef_ticks(@timeSpan) AS REAL) / @d) AS INTEGER)) | EF Core 12.0
+timeSpan1 < timeSpan2                 | ef_ticks(@timeSpan1) < ef_ticks(@timeSpan2)                                | EF Core 12.0
+timeSpan1 <= timeSpan2                | ef_ticks(@timeSpan1) <= ef_ticks(@timeSpan2)                               | EF Core 12.0
+timeSpan1 > timeSpan2                 | ef_ticks(@timeSpan1) > ef_ticks(@timeSpan2)                                | EF Core 12.0
+timeSpan1 >= timeSpan2                | ef_ticks(@timeSpan1) >= ef_ticks(@timeSpan2)                               | EF Core 12.0
+
+EF Core also translates `Microseconds`, `Nanoseconds`, `TotalMicroseconds`, and `TotalNanoseconds`.
 
 > [!NOTE]
 > Some SQL has been simplified for illustration purposes. The actual SQL is more complex to handle a wider range of values.

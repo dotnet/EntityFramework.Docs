@@ -2,7 +2,7 @@
 title: SQLite Database Provider - Limitations - EF Core
 description: Limitations of the Entity Framework Core SQLite database provider as compared to other providers
 author: SamMonoRT
-ms.date: 10/22/2026
+ms.date: 12/17/2026
 uid: core/providers/sqlite/limitations
 ---
 # SQLite EF Core Database Provider Limitations
@@ -22,10 +22,14 @@ The common relational library (shared by EF Core relational database providers) 
 SQLite doesn't natively support the following data types. EF Core can read and write values of these types, and querying for equality (`where e.Property == value`) is also supported. Other operations, however, like comparison and ordering, aren't translated to SQL and have to be evaluated on the client.
 
 * `DateTimeOffset`
-* `TimeSpan`
 * `ulong`
 
 Instead of `DateTimeOffset`, we recommend using `DateTime` values. When handling multiple time zones, we recommend converting the values to UTC before saving and then converting back to the appropriate time zone.
+
+`TimeSpan` is stored as text, but EF Core translates its members, arithmetic and comparison operators, `Duration()` and `Negate()`, and `Min`, `Max`, and ordering to SQL. See [Function Mappings](xref:core/providers/sqlite/functions#timespan-functions) for the translations. Be aware of the following:
+
+* `TimeSpan` values stored through a value converter, such as with `HasConversion<long>()`, aren't translated to SQL.
+* Arithmetic overflow and division by zero don't throw an exception as they do in .NET. Instead, they return SQLite's result, which is a `REAL` value or `NULL`.
 
 SQLite doesn't natively support `decimal` either, but EF Core translates comparison, ordering, arithmetic and aggregate operations on `decimal` values to functions and a collation that it registers on the connection, such as `ef_compare` and `EF_DECIMAL`. See [Function Mappings](xref:core/providers/sqlite/functions) for the translations.
 
