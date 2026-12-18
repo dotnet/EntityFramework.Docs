@@ -188,6 +188,7 @@ Parameters:
 |:------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | <nobr>`-OutputDir <String>`</nobr>  | The directory to put files in. Paths are relative to the project directory.                                                                                                                                                                                             |
 | <nobr>`-Namespace <String>`</nobr>  | The namespace to use for all generated classes. Defaults to generated from the root namespace and the output directory plus `CompiledModels`.                                                                                                                           |
+| <nobr>`-FullyQualifyTypes`</nobr>   | Write every type name in the compiled model fully qualified, so they can't conflict with types of the same name. Precompiled queries are not affected. Added in EF Core 12.0.                                                                                          |
 
 The [common parameters](#common-parameters) are listed above.
 
