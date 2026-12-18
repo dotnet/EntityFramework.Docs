@@ -2,7 +2,7 @@
 title: EF Core releases and planning
 description: Current EF Core releases and schedule/planning details for future releases
 author: SamMonoRT
-ms.date: 11/20/2025
+ms.date: 12/18/2026
 uid: core/what-is-new/index
 ---
 
@@ -50,3 +50,7 @@ See the [release planning process](xref:core/what-is-new/release-planning) for m
 ## EF Core 11.0
 
 **EF Core 11.0**, or just **EF11**, is the latest stable release. It shipped in November 2026 and aligns with .NET 11. See [What's new in EF Core 11.0](xref:core/what-is-new/ef-core-11.0/whatsnew) for the features in this release and [Breaking changes in EF Core 11.0](xref:core/what-is-new/ef-core-11.0/breaking-changes) for the changes that may need attention when upgrading.
+
+## EF Core 12.0
+
+**EF Core 12.0**, or just **EF12**, is the next release and is currently in development. It aligns with .NET 12. See [What's new in EF Core 12.0](xref:core/what-is-new/ef-core-12.0/whatsnew) for the features added so far and [Breaking changes in EF Core 12.0](xref:core/what-is-new/ef-core-12.0/breaking-changes) for the changes that may need attention when upgrading.
