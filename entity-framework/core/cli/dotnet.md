@@ -213,7 +213,7 @@ Options:
 |:------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------|
 | <nobr>`--connection <CONNECTION>`</nobr>  | The connection string to the database. Defaults to the one specified in `AddDbContext` or `OnConfiguring`. |
 | <nobr>`--add`</nobr>                      | Creates a new migration and applies it to the database in a single step. Uses Roslyn to compile the migration at runtime. When specified, the `<MIGRATION>` argument is required and provides the name for the new migration. Added in EF Core 11. |
-| <nobr>`--output-dir <PATH>`</nobr>        | The directory to put migration files in. Paths are relative to the target project or file-based app directory. Requires `--add`. Added in EF Core 11. |
+| <nobr>`--output-dir <PATH>`</nobr>        | The directory to put migration files in. Paths are relative to the target project or file-based app directory. Requires `--add`. Added in EF Core 11. Can be set in the [configuration file](#configuration-file). |
 | <nobr>`--namespace <NAMESPACE>`</nobr>    | The namespace to use for the generated migration classes. Requires `--add`. Added in EF Core 11. |
 
 The [common options](#common-options) are listed above.
@@ -259,7 +259,7 @@ Options:
 
 | Option                                               | Short | Description                                                                                                                                                                    |
 |:-----------------------------------------------------|:------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| <nobr>`--output-dir <PATH>`</nobr>       | `-o`              | The directory to put files in. Paths are relative to the target project or file-based app directory. |
+| <nobr>`--output-dir <PATH>`</nobr>       | `-o`              | The directory to put files in. Paths are relative to the target project or file-based app directory. Can be set in the [configuration file](#configuration-file). |
 | <nobr>`--namespace <NAMESPACE>`</nobr>   | `-n`              | The namespace to use for all generated classes. Defaults to generated from the root namespace and the output directory plus `CompiledModels`.                                  |
 | <nobr>`--suffix <SUFFIX>`</nobr>         |                   | The suffix to attach to the name of all the generated files. E.g. `.g` could be used to indicate that these files contain generated code                                            |
 | <nobr>`--no-scaffold`</nobr>             |                   | Don't generate a compiled model. This is used when the compiled model has already been generated.                                                                       |
@@ -303,7 +303,7 @@ Options:
 | <nobr>`--context-dir <PATH>`</nobr>            |                   | The directory to put the `DbContext` class file in. Paths are relative to the target project or file-based app directory. Namespaces are derived from the folder names. |
 | <nobr>`--context-namespace <NAMESPACE>`</nobr> |                   | The namespace to use for the generated `DbContext` class. Note: overrides `--namespace`.                                                                                                                                                                                                                                                |
 | <nobr>`--force`</nobr>                         | `-f`              | Overwrite existing files.                                                                                                                                                                                                                                                                                                               |
-| <nobr>`--output-dir <PATH>`</nobr>             | `-o`              | The directory to put entity class files in. Paths are relative to the target project or file-based app directory. |
+| <nobr>`--output-dir <PATH>`</nobr>             | `-o`              | The directory to put entity class files in. Paths are relative to the target project or file-based app directory. Can be set in the [configuration file](#configuration-file). |
 | <nobr>`--namespace <NAMESPACE>`</nobr>         | `-n`              | The namespace to use for all generated classes. Defaults to generated from the root namespace and the output directory.                                                                                                                                                                                                                 |
 | <nobr>`--schema <SCHEMA_NAME>...`</nobr>       |                   | The schemas of tables and views to generate entity types for. To specify multiple schemas, repeat `--schema` for each one. If this option is omitted, all schemas are included. If this option is used, then all tables and views in the schemas will be included in the model, even if they are not explicitly included using --table. |
 | <nobr>`--table <TABLE_NAME>...`</nobr>         | `-t`              | The tables and views to generate entity types for. To specify multiple tables, repeat `-t` or `--table` for each one. Tables or views in a specific schema can be included using the 'schema.table' or 'schema.view' format. If this option is omitted, all tables and views are included.                                              |
@@ -364,7 +364,7 @@ Options:
 
 | Option                                 | Short             | Description                                                                                                            |
 |:---------------------------------------|:------------------|:-----------------------------------------------------------------------------------------------------------------------|
-| <nobr>`--output-dir <PATH>`</nobr>     | <nobr>`-o`</nobr> | The directory to put migration files in. Paths are relative to the target project or file-based app directory. Defaults to "Migrations". |
+| <nobr>`--output-dir <PATH>`</nobr>     | <nobr>`-o`</nobr> | The directory to put migration files in. Paths are relative to the target project or file-based app directory. Defaults to "Migrations". Can be set in the [configuration file](#configuration-file). |
 | <nobr>`--namespace <NAMESPACE>`</nobr> | `-n`              | The namespace to use for the generated classes. Defaults to generated from the output directory.  |
 
 The [common options](#common-options) are listed above.
@@ -490,6 +490,7 @@ The configuration file is a JSON object with the following optional properties:
   "framework": "net11.0",
   "configuration": "Debug",
   "context": "AppDbContext",
+  "outputDir": "Data/Generated",
   "runtime": "win-x64",
   "verbose": true,
   "noColor": false,
@@ -504,6 +505,7 @@ The configuration file is a JSON object with the following optional properties:
 | `framework`      | string  | The [Target Framework Moniker](/dotnet/standard/frameworks#supported-target-framework-versions) for the target framework.                    |
 | `configuration`  | string  | The build configuration, for example: `Debug` or `Release`.                                                                                 |
 | `context`        | string  | The `DbContext` class to use. Class name only or fully qualified with namespaces.                                                           |
+| `outputDir`      | string  | The default directory for files that a command generates, used when the command line doesn't pass `--output-dir`. Relative paths are resolved relative to the project directory, not the folder that contains `.config`. Requires `dotnet ef` 12.0 or later. |
 | `runtime`        | string  | The identifier of the target runtime to restore packages for. For a list of Runtime Identifiers (RIDs), see the [RID catalog](/dotnet/core/rid-catalog). |
 | `verbose`        | boolean | Enable verbose output.                                                                                                                      |
 | `noColor`        | boolean | Disable colored console output.                                                                                                             |
@@ -515,6 +517,21 @@ The file must contain strict JSON. Comments, trailing commas, and unknown proper
 
 > [!NOTE]
 > Explicit command-line options always take precedence over values from the configuration file.
+
+### Output directory
+
+The `outputDir` property sets the default for the `--output-dir` (`-o`) option of every command that has one: `migrations add`, `database update --add`, `dbcontext scaffold`, and `dbcontext optimize`. `migrations remove` also uses it when the directory is outside the project directory; when the migrations are inside the project, `migrations remove` finds the files on its own and doesn't need the directory.
+
+A relative `outputDir` is resolved relative to the project directory, unlike `project` and `startupProject`, which are resolved relative to the folder that contains `.config`. An absolute path is used as is. An explicit `--output-dir` on the command line always wins.
+
+The setting applies to every `DbContext` in the project. If a project has several contexts that keep their migrations in separate folders, pass `--output-dir` for each context instead.
+
+`migrations add` and `database update --add` write the model snapshot to the output directory too. If the project already has a model snapshot in a different directory, move it to the output directory before you set `outputDir`; otherwise the project ends up with two snapshots and doesn't build.
+
+When `dotnet ef` takes the directory from the configuration file, it reports `Using output directory '<dir>' from '<config file>'.`
+
+> [!NOTE]
+> `outputDir` requires `dotnet ef` 12.0 or later. Earlier versions reject a configuration file that contains it. The Package Manager Console commands don't read the configuration file.
 
 ## Additional resources
 
