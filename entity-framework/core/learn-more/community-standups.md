@@ -1898,7 +1898,7 @@ Featuring:
 
 Links:
 
-- Docs: [Collations and Case Sensitivity](xref: core/miscellaneous/collations-and-case-sensitivity)
+- Docs: [Collations and Case Sensitivity](xref:core/miscellaneous/collations-and-case-sensitivity)
 - Video: [Using Entity Framework Core with Azure SQL DB and Azure Cosmos DB | Azure Friday](https://www.youtube.com/watch?v=FFgS_k_Muk8)
 - Blog: [Using Azure Identity with Azure SQL, Graph, and Entity Framework](https://devblogs.microsoft.com/azure-sdk/azure-identity-with-sql-graph-ef/)
 - Blog: [The Curious Case of Commands and Cancellation](https://www.roji.org/db-commands-and-cancellation)
@@ -1968,7 +1968,7 @@ Links:
 
 - Blog: [Oracle EF Core 3.1 Production Release](https://medium.com/oracledevs/oracle-ef-core-3-1-production-release-9e470eaf3d03)
 - Blog: [Announcing Entity Framework Core (EFCore) 5.0 RC1](https://devblogs.microsoft.com/dotnet/announcing-entity-framework-core-efcore-5-0-rc1/)
-- Docs: [Migrations Overview](xref: core/managing-schemas/migrations/index)
+- Docs: [Migrations Overview](xref:core/managing-schemas/migrations/index)
 - Docs: [EF Core daily builds](https://aka.ms/ef-daily-builds)
 
 <a name="dotmin-sync"></a>
