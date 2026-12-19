@@ -256,9 +256,9 @@ stringValue.TrimStart()                                                 | LTRIM(
 
 .NET                                                              | SQL                                                       | Added in
 ----------------------------------------------------------------- | --------------------------------------------------------- | --------
-[EF.Functions.IsJson(value)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.IsJson*) | ISJSON(@value) = 1 | EF Core 12.0
-[EF.Functions.JsonContains(json, searchValue, path?, searchMode?)](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.JsonContains*) | JSON_CONTAINS(@json, @searchValue, @path?, @searchMode?) | EF Core 11.0
-[EF.Functions.JsonPathExists(json, path)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*) | JSON_PATH_EXISTS(@json, @path) | EF Core 11.0
+[EF.Functions.IsJson(value)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.IsJson*) | [ISJSON](/sql/t-sql/functions/isjson-transact-sql)(@value) = 1 | EF Core 12.0
+[EF.Functions.JsonContains(json, searchValue, path?, searchMode?)](xref:Microsoft.EntityFrameworkCore.SqlServerDbFunctionsExtensions.JsonContains*) | [JSON_CONTAINS](/sql/t-sql/functions/json-contains-transact-sql)(@json, @searchValue, @path?, @searchMode?) | EF Core 11.0
+[EF.Functions.JsonPathExists(json, path)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*) | [JSON_PATH_EXISTS](/sql/t-sql/functions/json-path-exists-transact-sql)(@json, @path) | EF Core 11.0
 
 > [!NOTE]
 > `IsJson()` is translated only when the database compatibility level is 130 (SQL Server 2016) or later. `ISJSON()` isn't available on earlier compatibility levels.
