@@ -2,7 +2,7 @@
 title: Complex Types - EF Core
 description: How to configure and use complex types to model value objects in Entity Framework Core
 author: AndriySvyryd
-ms.date: 12/18/2026
+ms.date: 12/10/2026
 uid: core/modeling/complex-types
 ---
 # Complex Types
@@ -326,8 +326,6 @@ var withPostCode = await context.Customers
     .Where(c => EF.Functions.JsonPathExists(c.Address, "$.PostCode"))
     .ToListAsync();
 ```
-
-Starting with EF Core 12.0, `EF.Functions.IsJson` can also be used with these JSON-mapped complex types to check whether the value is valid JSON. See [SQL Server function mappings](xref:core/providers/sql-server/functions) and [SQLite function mappings](xref:core/providers/sqlite/functions) for database support.
 
 ## Limitations
 
