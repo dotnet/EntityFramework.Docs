@@ -210,9 +210,6 @@ stringValue.TrimStart(trimChar)                              | ltrim(@stringValu
 EF.Functions.IsJson(value)               | [json_valid](https://www.sqlite.org/json1.html#the_json_valid_function)(@value) = 1 | EF Core 12.0
 EF.Functions.JsonPathExists(json, path)  | [json_type](https://www.sqlite.org/json1.html#the_json_type_function)(@json, @path) IS NOT NULL | EF Core 11.0
 
-> [!NOTE]
-> `EF.Functions.IsJson` returns `false` for a null input, even though `json_valid()` returns `NULL`.
-
 ## Miscellaneous functions
 
 .NET                                     | SQL

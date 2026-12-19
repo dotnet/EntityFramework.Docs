@@ -261,8 +261,6 @@ stringValue.TrimStart()                                                 | LTRIM(
 [EF.Functions.JsonPathExists(json, path)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*) | [JSON_PATH_EXISTS](/sql/t-sql/functions/json-path-exists-transact-sql)(@json, @path) | EF Core 11.0
 
 > [!NOTE]
-> `EF.Functions.IsJson` returns `false` for a null input, even though `ISJSON()` returns `NULL`.
->
 > On SQL Server and Azure SQL, EF translates `IsJson()` only when the [provider's configured compatibility level](index.md#compatibility-level) is 130 or higher. This is an EF translation requirement: SQL Server 2016 and later support `ISJSON()` even when the database compatibility level is below 130.
 
 > [!NOTE]
