@@ -2,7 +2,7 @@
 title: Function Mappings - SQLite Database Provider - EF Core
 description: Function Mappings of the SQLite EF Core database provider
 author: SamMonoRT
-ms.date: 12/10/2026
+ms.date: 12/18/2026
 uid: core/providers/sqlite/functions
 ---
 # Function Mappings of the SQLite EF Core Provider
@@ -207,7 +207,11 @@ stringValue.TrimStart(trimChar)                              | ltrim(@stringValu
 
 .NET                                     | SQL                                | Added in
 ---------------------------------------- | ---------------------------------- | --------
-EF.Functions.IsJson(value)               | json_valid(@value) = 1             | EF Core 12.0
+EF.Functions.IsJson(value)               | [json_valid](https://www.sqlite.org/json1.html#the_json_valid_function)(@value) = 1 | EF Core 12.0
+EF.Functions.JsonPathExists(json, path)  | [json_type](https://www.sqlite.org/json1.html#the_json_type_function)(@json, @path) IS NOT NULL | EF Core 11.0
+
+> [!NOTE]
+> `EF.Functions.IsJson` returns `false` for a null input, even though `json_valid()` returns `NULL`.
 
 ## Miscellaneous functions
 

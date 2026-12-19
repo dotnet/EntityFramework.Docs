@@ -2,7 +2,7 @@
 title: Function Mappings - Microsoft SQL Server Database Provider - EF Core
 description: Function Mappings of the Microsoft SQL Server database provider
 author: SamMonoRT
-ms.date: 12/10/2026
+ms.date: 12/18/2026
 uid: core/providers/sql-server/functions
 ---
 # Function Mappings of the Microsoft SQL Server Provider
@@ -261,7 +261,9 @@ stringValue.TrimStart()                                                 | LTRIM(
 [EF.Functions.JsonPathExists(json, path)](xref:Microsoft.EntityFrameworkCore.RelationalDbFunctionsExtensions.JsonPathExists*) | [JSON_PATH_EXISTS](/sql/t-sql/functions/json-path-exists-transact-sql)(@json, @path) | EF Core 11.0
 
 > [!NOTE]
-> `IsJson()` is translated only when the database compatibility level is 130 (SQL Server 2016) or later. `ISJSON()` isn't available on earlier compatibility levels.
+> `EF.Functions.IsJson` returns `false` for a null input, even though `ISJSON()` returns `NULL`.
+>
+> On SQL Server and Azure SQL, EF translates `IsJson()` only when the [provider's configured compatibility level](index.md#compatibility-level) is 130 or higher. This is an EF translation requirement: SQL Server 2016 and later support `ISJSON()` even when the database compatibility level is below 130.
 
 > [!NOTE]
 > `JsonContains()` is experimental, and using it produces the `EF9106` diagnostic. To acknowledge this and suppress the diagnostic, use `#pragma warning disable EF9106` in your code, or add `EF9106` to `<NoWarn>` in your project file. `JSON_CONTAINS()` isn't supported by all SQL Server editions and versions; see the [SQL Server `JSON_CONTAINS()` documentation](/sql/t-sql/functions/json-contains-transact-sql) for details.

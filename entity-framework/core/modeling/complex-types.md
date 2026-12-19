@@ -2,7 +2,7 @@
 title: Complex Types - EF Core
 description: How to configure and use complex types to model value objects in Entity Framework Core
 author: AndriySvyryd
-ms.date: 12/10/2026
+ms.date: 12/18/2026
 uid: core/modeling/complex-types
 ---
 # Complex Types
