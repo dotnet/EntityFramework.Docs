@@ -143,7 +143,7 @@ When querying the owner the owned types will be included by default. It is not n
 
 [!code-csharp[DetailedOrderQuery](../../../samples/core/Modeling/OwnedEntities/Program.cs?name=DetailedOrderQuery)]
 
-An owned entity can't be tracked without its owner. If a tracking query projects an owned entity without projecting its owner, EF Core throws an exception, because the owned instance can't be updated or deleted on its own. For example, the following query throws `A tracking query projects owned entity without corresponding owner in result. Owned entities cannot be tracked without their owner.`:
+An owned entity can't be tracked without its owner. If a tracking query projects an owned entity without projecting its owner, EF Core throws an exception by default, because the owned instance can't be updated or deleted on its own. For example, the following query throws:
 
 ```csharp
 var billingAddresses = await context.Orders
@@ -161,6 +161,15 @@ var billingAddresses = await context.Orders
 ```
 
 If the owned entity should be tracked so it can be updated later, project the owner as well. Projecting individual properties of an owned entity instead of the owned entity itself doesn't require `AsNoTracking`, because no entity is tracked in that case.
+
+Starting with EF Core 12.0, this condition is reported by the <xref:Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.OwnedEntitiesWithoutOwnerWarning?displayProperty=nameWithType> event, which throws by default. Applications can instead log the warning or ignore it, in which case the owned entities are returned without being tracked:
+
+```csharp
+optionsBuilder.ConfigureWarnings(
+    warnings => warnings.Ignore(CoreEventId.OwnedEntitiesWithoutOwnerWarning));
+```
+
+Ignoring the warning doesn't make every such projection trackable. Flattened JSON-owned collection projections can still fail when the warning is suppressed.
 
 ## Limitations
 
