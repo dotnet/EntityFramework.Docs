@@ -490,6 +490,7 @@ The configuration file is a JSON object with the following optional properties:
   "framework": "net11.0",
   "configuration": "Debug",
   "context": "AppDbContext",
+  "outputDir": "Migrations",
   "runtime": "win-x64",
   "verbose": true,
   "noColor": false,
@@ -504,6 +505,7 @@ The configuration file is a JSON object with the following optional properties:
 | `framework`      | string  | The [Target Framework Moniker](/dotnet/standard/frameworks#supported-target-framework-versions) for the target framework.                    |
 | `configuration`  | string  | The build configuration, for example: `Debug` or `Release`.                                                                                 |
 | `context`        | string  | The `DbContext` class to use. Class name only or fully qualified with namespaces.                                                           |
+| `outputDir`      | string  | The default directory for `--output-dir`, used by `migrations add`, `database update --add`, `dbcontext scaffold`, and `dbcontext optimize` when the command doesn't specify `-o` or `--output-dir`. Added in EF Core 12. |
 | `runtime`        | string  | The identifier of the target runtime to restore packages for. For a list of Runtime Identifiers (RIDs), see the [RID catalog](/dotnet/core/rid-catalog). |
 | `verbose`        | boolean | Enable verbose output.                                                                                                                      |
 | `noColor`        | boolean | Disable colored console output.                                                                                                             |
@@ -515,6 +517,22 @@ The file must contain strict JSON. Comments, trailing commas, and unknown proper
 
 > [!NOTE]
 > Explicit command-line options always take precedence over values from the configuration file.
+
+### Default output directory
+
+The `outputDir` property sets the default for `--output-dir`. Use it when generated files aren't in the default folder, so you don't need to pass the option on every command.
+
+> [!NOTE]
+> `outputDir` was added in EF Core 12. `dotnet ef` 11.0 rejects a configuration file that contains it, so update the tool to 12.0 first.
+
+Keep the following in mind when you use `outputDir`:
+
+* A relative path is resolved relative to each project directory, not to the parent of the `.config` directory. An absolute path is used as is for every project.
+* An explicit `-o` or `--output-dir` option on the command line always takes precedence, for example to scaffold into a different directory than the migrations.
+* `migrations remove` searches the whole project directory for files, so it uses `outputDir` only when that directory is outside the project. In that case, the project needs EF Core 12, as it does for an explicit `--output-dir`.
+* The setting applies to every `DbContext` in the project. If the project has more than one context, pass `-o` or `--output-dir` for each context so that their migrations or compiled model files don't share a folder and namespace.
+* When the configuration file supplies the directory, `dotnet ef` reports it at information level, naming the configuration file, because it changes where files, including the model snapshot, are written.
+* The Package Manager Console commands don't read the configuration file.
 
 ## Additional resources
 
