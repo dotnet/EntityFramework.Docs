@@ -611,6 +611,24 @@ public class CommandSourceInterceptor : DbCommandInterceptor
 > [!TIP]
 > Interceptors are powerful. However, in many cases it may be easier to override the SaveChanges method or use the [.NET events for SaveChanges](xref:core/logging-events-diagnostics/events) exposed on DbContext.
 
+### Interceptor order with transactions
+
+<xref:Microsoft.EntityFrameworkCore.Diagnostics.ISaveChangesInterceptor> and <xref:Microsoft.EntityFrameworkCore.Diagnostics.IDbTransactionInterceptor> are both called when `SaveChanges` runs, but the order of the calls depends on which code owns the transaction.
+
+When `SaveChanges` creates the transaction itself, which is the default, the transaction starts after the changes are detected and commits before `SavedChanges` is called:
+
+1. `SavingChanges`
+2. `TransactionStarted`
+3. `TransactionCommitted`
+4. `SavedChanges`
+
+When the application starts the transaction itself, with <xref:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.BeginTransaction*>, or runs inside an ambient transaction, the transaction exists before `SaveChanges` is called and commits after it returns:
+
+1. `TransactionStarted`
+2. `SavingChanges`
+3. `SavedChanges`
+4. `TransactionCommitted`
+
 ### Example: SaveChanges interception for auditing
 
 SaveChanges can be intercepted to create an independent audit record of the changes made.
