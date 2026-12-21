@@ -432,6 +432,8 @@ CREATE INDEX "IX_Post_ContainingBlogId1_ContainingBlogId2" ON "Post" ("Containin
 > [!NOTE]
 > EF does not create indexes for properties that are already covered by an existing index or primary key constraint.
 
+Starting with EF Core 12.0, an index with a filter doesn't cover a foreign key, because the filtered index might not contain every row that a lookup on the foreign key needs. EF creates an index for the foreign key in that case. On SQL Server, the `IS NOT NULL` filter that EF adds to unique indexes over nullable columns still covers the foreign key when all of those nullable columns are foreign key columns. For more information, see the [breaking change note](xref:core/what-is-new/ef-core-12.0/breaking-changes#filtered-index-foreign-key-index).
+
 ### How to stop EF creating indexes for foreign keys
 
 Indexes have overhead, and, [as asked here](https://github.com/dotnet/efcore/issues/10855), it may not always be appropriate to create them for all FK columns. To achieve this, the `ForeignKeyIndexConvention` can be removed when building the model:
