@@ -64,6 +64,12 @@ With Entity Framework Core query plan debugger visualizer, you can view the quer
 
 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=GiorgiDalakishvili.EFCoreVisualizer) | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=GiorgiDalakishvili.vscode-efcore-visualizer) | [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer/)
 
+### SqlMigrationGuard
+
+SqlMigrationGuard is a .NET global command-line tool, GitHub Action, and MCP server that statically analyzes EF Core C# migrations and raw SQL scripts for destructive or table-locking schema changes without requiring a database connection. It supports SQL Server and PostgreSQL rules, SARIF output, and expand-and-contract remediation plans. For EF Core: 8-11.
+
+[GitHub repository](https://github.com/pratikcghag/SqlMigrationGuard) | [NuGet](https://www.nuget.org/packages/SqlMigrationGuard)
+
 ## Extensions
 
 ### EFCoreSecondLevelCacheInterceptor
