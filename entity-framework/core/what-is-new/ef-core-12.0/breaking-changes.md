@@ -20,6 +20,7 @@ This page documents API and behavior changes that have the potential to break ex
 | **Breaking change**                                                                                  | **Impact** |
 |:---------------------------------------------------------------------------------------------------- | -----------|
 | [`migrations add --output-dir` now also places the model snapshot](#migrations-snapshot-output-dir) | Low        |
+| [`IForeignKeyConstraint` has a new abstract `OnUpdateAction` member](#foreign-key-constraint-on-update-action) | Low |
 
 ## Low-impact changes
 
@@ -53,3 +54,26 @@ The `--output-dir` option is documented as the directory to put the generated fi
 
 - If you pass a different `--output-dir` for each batch of migrations, for example `Migrations/2025` and then `Migrations/2026`, delete the previous snapshot file after each `migrations add`, or use the same output directory for every migration. Omit `--output-dir` to keep new files beside the existing ones.
 - If your project lists compile items explicitly, include the new snapshot file and remove the old one.
+
+<a name="foreign-key-constraint-on-update-action"></a>
+
+### `IForeignKeyConstraint` has a new abstract `OnUpdateAction` member
+
+[Tracking Issue #21563](https://github.com/dotnet/efcore/issues/21563)
+
+#### Old behavior
+
+<xref:Microsoft.EntityFrameworkCore.Metadata.IForeignKeyConstraint> exposed the `ON DELETE` action through `OnDeleteAction`, but had no equivalent for the `ON UPDATE` action.
+
+#### New behavior
+
+`IForeignKeyConstraint` has a new abstract `OnUpdateAction` property of type `ReferentialAction`. Migrations and database schema generation use it, and foreign keys mapped to the same constraint must have the same `ON UPDATE` action, or EF Core reports an error.
+
+#### Why
+
+The `ON UPDATE` action is part of the foreign key constraint, so the interface needs to expose it in the same way as `OnDeleteAction` and `Deferrability`. See [#21563](https://github.com/dotnet/efcore/issues/21563).
+
+#### Mitigations
+
+- Applications that only use EF Core's built-in relational providers and don't implement `IForeignKeyConstraint` don't need to change anything.
+- If you have a custom implementation of `IForeignKeyConstraint`, add an `OnUpdateAction` property that returns the `ON UPDATE` action of the constraint. Return `ReferentialAction.NoAction` when no `ON UPDATE` action is configured.
