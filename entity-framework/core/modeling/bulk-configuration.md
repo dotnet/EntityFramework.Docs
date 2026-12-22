@@ -346,6 +346,9 @@ The convention is then registered using the <xref:Microsoft.EntityFrameworkCore.
 > [!TIP]
 > This is a case where the existing convention has dependencies, represented by the `ProviderConventionSetBuilderDependencies` dependency object. These are obtained from the internal service provider using `GetRequiredService` and passed to the convention constructor.
 
+> [!NOTE]
+> Starting with EF Core 12.0, `Replace` and `Remove` apply to registrations of the given convention type and all of its derived types. Replacing a convention also removes its registrations from the event lists that the replacement doesn't handle, so a replacement that implements only some of the convention interfaces doesn't leave the original convention running for the others.
+
 Notice that this convention allows fields to be mapped (in addition to properties) so long as they are marked with `[Persist]`. This means we can use private fields as hidden keys in the model.
 
 For example, consider the following entity types:
