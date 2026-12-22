@@ -203,6 +203,12 @@ stringValue.TrimStart(trimChar)                              | ltrim(@stringValu
 > [!NOTE]
 > Some SQL has been simplified for illustration purposes. The actual SQL is more complex to handle a wider range of values.
 
+## JSON functions
+
+.NET                                     | SQL                                | Added in
+---------------------------------------- | ---------------------------------- | --------
+EF.Functions.IsJson(value)               | json_valid(@value) = 1             | EF Core 12.0
+
 ## Miscellaneous functions
 
 .NET                                     | SQL
