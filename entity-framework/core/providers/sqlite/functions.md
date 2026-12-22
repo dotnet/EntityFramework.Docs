@@ -105,6 +105,9 @@ dateTime.Year                   | strftime('%Y', @dateTime)
 [timeOnly.Hour](xref:System.TimeOnly.Hour)     | CAST(strftime('%H', @timeOnly) AS INTEGER)                    | EF Core 11.0
 [timeOnly.Minute](xref:System.TimeOnly.Minute) | CAST(strftime('%M', @timeOnly) AS INTEGER)                    | EF Core 11.0
 [timeOnly.Second](xref:System.TimeOnly.Second) | CAST(strftime('%S', @timeOnly) AS INTEGER)                    | EF Core 11.0
+timeOnly.IsBetween(start, end)                 | @timeOnly >= @start AND @timeOnly < @end                      | EF Core 12.0
+
+`timeOnly.IsBetween(start, end)` includes `start` and excludes `end`. When `start` is later than `end`, the range spans midnight and the translation uses `OR` instead of `AND`.
 
 > [!NOTE]
 > Some SQL has been simplified for illustration purposes. The actual SQL is more complex to handle a wider range of values.
