@@ -137,6 +137,22 @@ Calling <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder.Ha
 
 This can be useful when multiple properties use the same conversion.
 
+### Access the current DbContext
+
+Starting with EF Core 12.0, the <xref:Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter`2> constructors accept conversion expressions that take a `DbContext?` parameter after the value. This lets a conversion use state held by the context. For example:
+
+```csharp
+var converter = new ValueConverter<string, string>(
+    (value, context) => context == null ? value : ((MyContext)context).Encrypt(value),
+    (value, context) => context == null ? value : ((MyContext)context).Decrypt(value));
+```
+
+The `DbContext` parameter is `null` when no context is available. This happens, for example, when EF builds the model at design time, generates migration or DDL SQL, or calls a converter-backed comparer. Conversions must handle `null`.
+
+Converted query constants are cached, so a conversion should produce the same provider value for a given constant regardless of the context.
+
+Existing converters that use the constructors without a `DbContext?` parameter are unchanged.
+
 ## Built-in converters
 
 As mentioned above, EF Core ships with a set of pre-defined <xref:Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter`2> classes, found in the <xref:Microsoft.EntityFrameworkCore.Storage.ValueConversion> namespace. In many cases EF will choose the appropriate built-in converter based on the type of the property in the model and the type requested in the database, as shown above for enums. For example, using `.HasConversion<int>()` on a `bool` property will cause EF Core to convert bool values to numerical zero and one values:
@@ -782,7 +798,7 @@ Value converters can be used to encrypt property values before sending them to t
 [!code-csharp[ConfigureEncryptPropertyValues](../../../samples/core/Modeling/ValueConversions/EncryptPropertyValues.cs?name=ConfigureEncryptPropertyValues)]
 
 > [!NOTE]
-> There is currently no way to get a reference to the current DbContext, or other session state, from within a value converter. This limits the kinds of encryption that can be used. Vote for [GitHub issue #11597](https://github.com/dotnet/efcore/issues/12205) to have this limitation removed.
+> Starting with EF Core 12.0, a converter can access the current `DbContext`. See [Access the current DbContext](#access-the-current-dbcontext).
 
 > [!WARNING]
 > Make sure to understand all the implications if you roll your own encryption to protect sensitive data. Consider instead using pre-built encryption mechanisms, such as [Always Encrypted](/sql/relational-databases/security/encryption/always-encrypted-database-engine) on SQL Server.
@@ -795,7 +811,7 @@ There are a few known current limitations of the value conversion system:
 * It isn't possible to query into value-converted properties, e.g. reference members on the value-converted .NET type in your LINQ queries. Please vote (👍) for [GitHub issue #10434](https://github.com/dotnet/efcore/issues/10434) if this is something you need - but considering using a [JSON column](xref:core/what-is-new/ef-core-7.0/whatsnew#json-columns) instead.
 * There is currently no way to spread a conversion of one property to multiple columns or vice-versa. Please vote (👍) for [GitHub issue #13947](https://github.com/dotnet/efcore/issues/13947) if this is something you need.
 * Value generation is not supported for most keys mapped through value converters. Please vote (👍) for [GitHub issue #11597](https://github.com/dotnet/efcore/issues/11597) if this is something you need.
-* Value conversions cannot reference the current DbContext instance. Please vote (👍) for [GitHub issue #12205](https://github.com/dotnet/efcore/issues/12205) if this is something you need.
+* Value conversions defined without a `DbContext?` parameter cannot access the current DbContext. See [Access the current DbContext](#access-the-current-dbcontext).
 * Parameters using value-converted types cannot currently be used in raw SQL APIs. Please vote (👍) for [GitHub issue #27534](https://github.com/dotnet/efcore/issues/27354) if this is something you need.
 
 Removal of these limitations is being considered for future releases.
