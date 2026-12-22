@@ -265,6 +265,7 @@ Options:
 | <nobr>`--no-scaffold`</nobr>             |                   | Don't generate a compiled model. This is used when the compiled model has already been generated.                                                                       |
 | <nobr>`--precompile-queries`</nobr>      |                   | Generate precompiled queries. This is required for NativeAOT compilation if the target project contains any queries                                                           |
 | <nobr>`--nativeaot`</nobr>               |                   | Generate additional code in the compiled model required for NativeAOT compilation and precompiled queries                                                           |
+| <nobr>`--fully-qualify-types`</nobr>     | `-q`              | Write every type name in the compiled model fully qualified, so they can't conflict with types of the same name. Precompiled queries are not affected. Added in EF Core 12.0. Can't be used with `--no-scaffold`. |
 
 > [!NOTE]
 > NativeAOT support and precompiled queries are considered experimental in EF 9 and could change dramatically in the next release.
@@ -281,6 +282,12 @@ The following example optimizes the model for the context with the specified nam
 
 ```dotnetcli
 dotnet ef dbcontext optimize -o Models -n BlogModels -c BlogContext
+```
+
+The following example also fully qualifies the type names in the compiled model. Use it when an entity type has the same name as a type used by the generated code, such as `Object`, `Version`, or `TimeZoneInfo`, which otherwise causes a compiler error (CS0104):
+
+```dotnetcli
+dotnet ef dbcontext optimize -o Models -n BlogModels -c BlogContext --fully-qualify-types
 ```
 
 ## `dotnet ef dbcontext scaffold`
