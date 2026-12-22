@@ -490,6 +490,7 @@ The configuration file is a JSON object with the following optional properties:
   "framework": "net11.0",
   "configuration": "Debug",
   "context": "AppDbContext",
+  "outputDir": "Data/Generated",
   "runtime": "win-x64",
   "verbose": true,
   "noColor": false,
@@ -504,6 +505,7 @@ The configuration file is a JSON object with the following optional properties:
 | `framework`      | string  | The [Target Framework Moniker](/dotnet/standard/frameworks#supported-target-framework-versions) for the target framework.                    |
 | `configuration`  | string  | The build configuration, for example: `Debug` or `Release`.                                                                                 |
 | `context`        | string  | The `DbContext` class to use. Class name only or fully qualified with namespaces.                                                           |
+| `outputDir`      | string  | The default directory for files that a command generates, used when the command line doesn't pass `--output-dir`. Relative paths are resolved relative to the project directory, not the folder that contains `.config`. Requires `dotnet ef` 12.0 or later. |
 | `runtime`        | string  | The identifier of the target runtime to restore packages for. For a list of Runtime Identifiers (RIDs), see the [RID catalog](/dotnet/core/rid-catalog). |
 | `verbose`        | boolean | Enable verbose output.                                                                                                                      |
 | `noColor`        | boolean | Disable colored console output.                                                                                                             |
@@ -515,6 +517,21 @@ The file must contain strict JSON. Comments, trailing commas, and unknown proper
 
 > [!NOTE]
 > Explicit command-line options always take precedence over values from the configuration file.
+
+#### Output directory
+
+The `outputDir` property sets the default for the `--output-dir` (`-o`) option of every command that has one: `migrations add`, `database update --add`, `dbcontext scaffold`, and `dbcontext optimize`. `migrations remove` also uses it when the directory is outside the project directory; when the migrations are inside the project, `migrations remove` finds the files on its own and doesn't need the directory.
+
+A relative `outputDir` is resolved relative to the project directory, unlike `project` and `startupProject`, which are resolved relative to the folder that contains `.config`. An absolute path is used as is. An explicit `--output-dir` on the command line always wins.
+
+The setting applies to every `DbContext` in the project. If a project has several contexts that keep their migrations in separate folders, pass `--output-dir` for each context instead.
+
+`migrations add` and `database update --add` write the model snapshot to the output directory too. If the project already has a model snapshot in a different directory, move it to the output directory before you set `outputDir`; otherwise the project ends up with two snapshots and doesn't build.
+
+When `dotnet ef` takes the directory from the configuration file, it reports `Using output directory '<dir>' from '<config file>'.`
+
+> [!NOTE]
+> `outputDir` requires `dotnet ef` 12.0 or later. Earlier versions reject a configuration file that contains it. The Package Manager Console commands don't read the configuration file.
 
 ## Additional resources
 
