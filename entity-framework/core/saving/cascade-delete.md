@@ -479,6 +479,14 @@ SQL Server doesn't support `ON DELETE RESTRICT`, so `ON DELETE NO ACTION` is use
 
 The only values that will cause cascading behaviors on the database are `Cascade` and `SetNull`. All other values will configure the database to not cascade any changes.
 
+### Configuring the ON UPDATE action
+
+Starting with EF Core 12.0, you can also configure the action the database performs when the value of a referenced key is updated, which is the `ON UPDATE` action of the foreign key constraint. Use <xref:Microsoft.EntityFrameworkCore.RelationalForeignKeyBuilderExtensions.OnUpdate*> with a <xref:Microsoft.EntityFrameworkCore.Migrations.ReferentialAction> value, for example `.OnUpdate(ReferentialAction.Cascade)` on a relationship configured in <xref:Microsoft.EntityFrameworkCore.DbContext.OnModelCreating*>.
+
+The default is `ReferentialAction.NoAction`. Like `OnDelete`, this only affects the database schema: EF Core doesn't change the key values of tracked entities when a principal key is updated. Migrations include the action in the foreign key constraint, and changing it recreates the foreign key. Because models without this configuration use `NoAction`, upgrading EF Core doesn't generate a migration by itself.
+
+When scaffolding a database on SQL Server or SQLite, EF Core also reads the `ON UPDATE` action of each foreign key and configures it in the generated model, except for `NoAction`.
+
 ### Impact on SaveChanges behavior
 
 The tables in the following sections cover what happens to dependent/child entities when the principal/parent is deleted, or its relationship to the dependent/child entities is severed. Each table covers one of:
