@@ -14,7 +14,7 @@ The below techniques are described in terms of tables, but the same result can b
 
 ## Table splitting
 
-EF Core allows to map two or more entities to a single row. This is called _table splitting_ or _table sharing_.
+EF Core lets you map two or more entities to a single row. This is called _table splitting_ or _table sharing_.
 
 ### Configuration
 
@@ -67,7 +67,7 @@ The dependent types using table splitting can have an inheritance hierarchy, but
 
 ## Entity splitting
 
-EF Core allows to map an entity to rows in two or more tables. This is called _entity splitting_.
+EF Core lets you map an entity to rows in two or more tables. This is called _entity splitting_.
 
 ### Configuration
 
