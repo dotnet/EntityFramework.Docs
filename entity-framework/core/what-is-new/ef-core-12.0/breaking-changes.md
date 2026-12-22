@@ -20,6 +20,7 @@ This page documents API and behavior changes that have the potential to break ex
 | **Breaking change**                                                                                  | **Impact** |
 |:---------------------------------------------------------------------------------------------------- | -----------|
 | [`migrations add --output-dir` now also places the model snapshot](#migrations-snapshot-output-dir) | Low        |
+| [`migrations remove` fails when the migration or snapshot files can't be found](#migrations-remove-files-not-found) | Low        |
 
 ## Low-impact changes
 
@@ -53,3 +54,28 @@ The `--output-dir` option is documented as the directory to put the generated fi
 
 - If you pass a different `--output-dir` for each batch of migrations, for example `Migrations/2025` and then `Migrations/2026`, delete the previous snapshot file after each `migrations add`, or use the same output directory for every migration. Omit `--output-dir` to keep new files beside the existing ones.
 - If your project lists compile items explicitly, include the new snapshot file and remove the old one.
+
+<a name="migrations-remove-files-not-found"></a>
+
+### `migrations remove` fails when the migration or snapshot files can't be found
+
+#### Old behavior
+
+`dotnet ef migrations remove` (and `Remove-Migration`) searched only the project directory for the migration and model snapshot files. When it couldn't find them, it wrote a new model snapshot into the project and left the migration in place, so the project could end up with two snapshot classes with the same name.
+
+#### New behavior
+
+`migrations remove` accepts a new `--output-dir` (`-o`) option, or `-OutputDir` in PowerShell. It's an extra directory to look for the migration, designer, and snapshot files, relative to the project directory.
+
+- If neither the migration file nor the snapshot file can be found, the command fails before changing anything. The error message names `--output-dir`/`-OutputDir`.
+- If the migration is found but the snapshot isn't, a warning says that a new snapshot is being written and where to look for the existing one.
+- The snapshot is found by namespace and class name. If it's declared in more than one file, the command fails instead of choosing one.
+
+#### Why
+
+Once the model snapshot can be written to `--output-dir`, possibly outside the project directory, `migrations remove` needs to find it again. See [#24339](https://github.com/dotnet/efcore/issues/24339).
+
+#### Mitigations
+
+- If you created migrations with `--output-dir` or `-OutputDir`, pass the same directory to `migrations remove`.
+- If the command reports that the snapshot is declared in more than one file, delete the extra snapshot file so that only one remains.
