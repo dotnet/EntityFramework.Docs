@@ -61,6 +61,10 @@
         href: core/what-is-new/index.md
       - name: Release planning process
         href: core/what-is-new/release-planning.md
+      - name: EF Core 12.0
+        items:
+          - name: Breaking changes
+            href: core/what-is-new/ef-core-12.0/breaking-changes.md
       - name: EF Core 11.0
         items:
           - name: "What's new?"
