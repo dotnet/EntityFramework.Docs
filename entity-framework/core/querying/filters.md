@@ -82,7 +82,7 @@ Prior to EF 10, you can attach multiple filters to an entity type by calling <xr
 modelBuilder.Entity<Blog>().HasQueryFilter(b => !b.IsDeleted && b.TenantId == tenantId);
 ```
 
-This unfortunately does not allow to selectively disable a single filter.
+This unfortunately does not allow you to selectively disable a single filter.
 
 ***
 
