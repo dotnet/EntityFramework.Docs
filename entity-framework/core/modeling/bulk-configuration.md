@@ -57,7 +57,7 @@ And this example shows how to configure some facets on all properties of type `s
 
 ### Ignoring types
 
-Pre-convention configuration also allows to ignore a type and prevent it from being discovered by conventions either as an entity type or as a property on an entity type:
+Pre-convention configuration also lets you ignore a type and prevent it from being discovered by conventions either as an entity type or as a property on an entity type:
 
 [!code-csharp[Main](../../../samples/core/Modeling/BulkConfiguration/PreConventionContext.cs?name=IgnoreInterface)]
 
@@ -244,7 +244,7 @@ EntityType: Post
 ```
 
 > [!NOTE]
-> The same can be accomplished by pre-convention configuration, but using a convention allows to further filter applicable properties and for [Data Annotations to override the configuration](xref:core/modeling/index).
+> The same can be accomplished by pre-convention configuration, but using a convention lets you further filter applicable properties and allows for [Data Annotations to override the configuration](xref:core/modeling/index).
 
 Finally, before we leave this example, what happens if we use both the `MaxStringLengthConvention` and `DiscriminatorLengthConvention3` at the same time? The answer is that it depends which order they are added, since model finalizing conventions run in the order they are added. So if `MaxStringLengthConvention` is added last, then it will run last, and it will set the max length of the discriminator property to 512. Therefore, in this case, it is better to add `DiscriminatorLengthConvention3` last so that it can override the default max length for just discriminator properties, while leaving all other string properties as 512.
 
