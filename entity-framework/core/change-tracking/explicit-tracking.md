@@ -324,6 +324,9 @@ Entities returned from queries are tracked in the `Unchanged` state. The `Unchan
 > [!NOTE]
 > The examples here are creating entities explicitly with `new` for simplicity. Normally the entity instances will have come from another source, such as being deserialized from a client, or being created from data in an HTTP Post.
 
+> [!IMPORTANT]
+> A `DbContext` can only track one entity instance for a given primary key value. If an entity with the same primary key is already being tracked by the context, calling `Attach` (or `Update`) with another instance throws an `InvalidOperationException`.
+
 Inspecting the [change tracker debug view](xref:core/change-tracking/debug-views) following this call shows that the entity is tracked in the `Unchanged` state:
 
 ```output
