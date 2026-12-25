@@ -621,7 +621,7 @@ In many cases applications can switch to using the new base interface with no ot
 
 **Old behavior**
 
-Previously, queries involving correlated collections followed by `GroupBy`, as well as some queries using `Distinct` we allowed to execute.
+Previously, queries involving correlated collections followed by `GroupBy`, as well as some queries using `Distinct` were allowed to execute.
 
 GroupBy example:
 
