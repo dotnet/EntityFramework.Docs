@@ -24,6 +24,20 @@ You can also specify a SQL fragment that is used to calculate the default value:
 
 The default value also takes effect when adding a new column to a table; existing rows which do not yet have a value for the new column will have the default value set on them.
 
+### CLR defaults and sentinel values
+
+When a property is configured with a database default value (or `ValueGeneratedOnAdd`), EF Core needs to decide whether to omit the column from the `INSERT` statement (so the database generates or applies the default) or include the property's value explicitly. By default, EF Core compares the property's value against the **CLR default** for its type (`0` for `int`, `false` for `bool`, `null` for reference/nullable types):
+
+- If the property still has its CLR default value (for example, `0` for an `int` primary key or `false` for a non-nullable `bool`), EF Core assumes no explicit value was provided and lets the database generate or apply the default.
+- If the property has any other value, EF Core sends that value in the `INSERT`.
+
+This can be surprising for non-nullable value types with a non-default database default — for example, a `bool` property with `.HasDefaultValue(true)`. Because `false` is the CLR default for `bool`, inserting an entity with `IsActive = false` causes EF Core to omit `IsActive` from the `INSERT`, resulting in the database default `true` being stored instead.
+
+To handle this, you can either:
+
+1. Make the property nullable (`bool?`) with a backing field or default `null` sentinel, so `null` triggers the database default while `false` is inserted explicitly.
+2. Configure a custom **sentinel value** using <xref:Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder.HasSentinel*> (introduced in EF Core 8.0), which tells EF Core which value represents "unset" instead of the CLR default. For example, with an `int` property using `-1` as the sentinel, `0` is sent to the database while `-1` triggers the database default.
+
 ### Default value constraint name
 
 Starting with EF 10, for SQL Server you can explicitly specify the name for default value constraints, giving you more control over your database schema.
