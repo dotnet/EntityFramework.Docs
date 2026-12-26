@@ -11,9 +11,12 @@ internal class MyContext : DbContext
     #region ValueGeneratedOnAddOrUpdateWithPropertySaveBehavior
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Blog>().Property(b => b.LastUpdated)
+        var lastUpdated = modelBuilder.Entity<Blog>().Property(b => b.LastUpdated)
             .ValueGeneratedOnAddOrUpdate()
-            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Save);
+            .Metadata;
+
+        lastUpdated.SetBeforeSaveBehavior(PropertySaveBehavior.Save);
+        lastUpdated.SetAfterSaveBehavior(PropertySaveBehavior.Save);
     }
     #endregion
 }
