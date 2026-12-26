@@ -858,7 +858,7 @@ In EF Core 6.0, the arguments are now provided as `IReadOnlyList<SqlExpression>`
 
 #### Why
 
-`IReadOnlyList` allows to use indexers, so the arguments are now easier to access.
+`IReadOnlyList` lets you use indexers, so the arguments are now easier to access.
 
 #### Mitigations
 
