@@ -137,7 +137,9 @@ To override value generation with an explicit value, simply set the property to 
 
 To provide an explicit value for properties that have been configured as value generated on add or update, you must also configure the property as follows:
 
-[!code-csharp[Main](../../../samples/core/Modeling/GeneratedProperties/FluentAPI/ValueGeneratedOnAddOrUpdateWithPropertySaveBehavior.cs?name=ValueGeneratedOnAddOrUpdateWithPropertySaveBehavior&highlight=5)]
+[!code-csharp[Main](../../../samples/core/Modeling/GeneratedProperties/FluentAPI/ValueGeneratedOnAddOrUpdateWithPropertySaveBehavior.cs?name=ValueGeneratedOnAddOrUpdateWithPropertySaveBehavior&highlight=7-8)]
+
+The before-save behavior controls whether an explicit value is saved when the entity is inserted, and the after-save behavior controls whether it is saved when the entity is updated.
 
 ## No value generation
 
