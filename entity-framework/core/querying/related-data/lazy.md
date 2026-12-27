@@ -27,7 +27,7 @@ Or when using AddDbContext:
           .UseSqlServer(myConnectionString));
 ```
 
-EF Core will then enable lazy loading for any navigation property that can be overridden--that is, it must be `virtual` and on a class that can be inherited from. For example, in the following entities, the `Post.Blog` and `Blog.Posts` navigation properties will be lazy-loaded.
+By default, when using `UseLazyLoadingProxies()`, **all** navigation properties on your entity types must be marked `virtual` and be on classes that can be inherited from (otherwise EF Core throws an `InvalidOperationException` unless `IgnoreNonVirtualNavigations()` is configured). EF Core will then enable lazy loading for those navigation properties. For example, in the following entities, the `Post.Blog` and `Blog.Posts` navigation properties will be lazy-loaded.
 
 ```csharp
 public class Blog
