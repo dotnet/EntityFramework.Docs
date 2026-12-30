@@ -63,7 +63,7 @@ public class Program
             async () =>
             {
                 using var context2 = new BloggingContext();
-                using var transaction = new TransactionScope();
+                using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
 
                 context2.Blogs.Add(new Blog { Url = "http://blogs.msdn.com/dotnet" });
                 await context2.SaveChangesAsync();
