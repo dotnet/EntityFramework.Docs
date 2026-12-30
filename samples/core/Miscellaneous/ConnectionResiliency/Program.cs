@@ -68,10 +68,12 @@ public class Program
                 context2.Blogs.Add(new Blog { Url = "http://blogs.msdn.com/dotnet" });
                 await context2.SaveChangesAsync();
 
-                await context1.SaveChangesAsync();
+                await context1.SaveChangesAsync(acceptAllChangesOnSuccess: false);
 
                 transaction.Complete();
             });
+
+        context1.ChangeTracker.AcceptAllChanges();
 
         #endregion
     }
