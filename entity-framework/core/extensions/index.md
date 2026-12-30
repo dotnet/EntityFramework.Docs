@@ -17,7 +17,7 @@ These tools and extensions provide additional functionality for Entity Framework
 
 ### Atlas
 
-Atlas plans and applies schema migrations from your EF Core model, including triggers, row-level security and functions that EF Core doesn't support natively. Works with SQL Server, PostgreSQL, MySQL, and SQLite.
+Atlas plans and applies schema migrations from your EF Core model. It can also manage triggers, functions and row-level security policies defined alongside the model (commercial). Works with SQL Server, PostgreSQL, MySQL and SQLite. For EF Core: 6-10.
 
 [GitHub repository](https://github.com/ariga/atlas-provider-ef) | [NuGet](https://www.nuget.org/packages/atlas-ef)
 
