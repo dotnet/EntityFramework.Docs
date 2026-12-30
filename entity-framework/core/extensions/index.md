@@ -15,6 +15,12 @@ These tools and extensions provide additional functionality for Entity Framework
 
 ## Tools
 
+### Atlas
+
+Atlas plans and applies schema migrations from your EF Core model, including triggers, row-level security and functions that EF Core doesn't support natively. Works with SQL Server, PostgreSQL, MySQL, and SQLite.
+
+[GitHub repository](https://github.com/ariga/atlas-provider-ef) | [NuGet](https://www.nuget.org/packages/atlas-ef)
+
 ### EF Core Power Tools
 
 EF Core Power Tools is a Visual Studio extension that exposes various EF Core design-time tasks in a simple user interface. It includes reverse engineering of DbContext and entity classes from existing databases and [SQL Server DACPACs](/sql/relational-databases/data-tier-applications/data-tier-applications), and model visualizations and diagrams. For EF Core: 8-10.
