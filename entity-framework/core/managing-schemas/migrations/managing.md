@@ -15,7 +15,7 @@ As your model changes, migrations are added and removed as part of normal develo
 
 ## Add a migration
 
-After your model has been changed, you can add a migration for that change:
+After your model has been changed, you can add a migration for that change using [`dotnet ef migrations add`](xref:core/cli/dotnet#dotnet-ef-migrations-add) or [`Add-Migration`](xref:core/cli/powershell#add-migration):
 
 ### [.NET CLI](#tab/dotnet-core-cli)
 
@@ -95,7 +95,7 @@ Add-Migration InitialCreate -OutputDir Your\Directory
 > [!NOTE]
 > This feature was added in EF Core 11.
 
-The `dotnet ef database update` command supports creating and applying a migration in a single step using the `--add` option. This uses Roslyn to compile the migration at runtime, enabling scenarios like .NET Aspire and containerized applications where the application cannot be stopped and rebuilt:
+The [`dotnet ef database update`](xref:core/cli/dotnet#dotnet-ef-database-update) (or [`Update-Database`](xref:core/cli/powershell#update-database)) command supports creating and applying a migration in a single step using the `--add` option. This uses Roslyn to compile the migration at runtime, enabling scenarios like .NET Aspire and containerized applications where the application cannot be stopped and rebuilt:
 
 ### [.NET CLI](#tab/dotnet-core-cli)
 
@@ -237,7 +237,7 @@ In most cases, EF Core will automatically wrap each migration in its own transac
 
 ## Remove a migration
 
-Sometimes you add a migration and realize you need to make additional changes to your EF Core model before applying it. To remove the last migration, use this command.
+Sometimes you add a migration and realize you need to make additional changes to your EF Core model before applying it. To remove the last migration, use [`dotnet ef migrations remove`](xref:core/cli/dotnet#dotnet-ef-migrations-remove) or [`Remove-Migration`](xref:core/cli/powershell#remove-migration):
 
 ### [.NET CLI](#tab/dotnet-core-cli)
 
@@ -302,7 +302,7 @@ If the migrations were created on different branches, follow the [diverged migra
 
 ## Listing migrations
 
-You can list all existing migrations as follows:
+You can list all existing migrations using [`dotnet ef migrations list`](xref:core/cli/dotnet#dotnet-ef-migrations-list) or [`Get-Migration`](xref:core/cli/powershell#get-migration):
 
 ### [.NET CLI](#tab/dotnet-core-cli)
 
@@ -333,7 +333,7 @@ var pendingMigrations = await context.Database.GetPendingMigrationsAsync();
 > [!NOTE]
 > This feature was added in EF Core 8.0.
 
-Sometimes you may want to check if there have been any model changes made since the last migration. This can help you know when you or a teammate forgot to add a migration. One way to do that is using this command.
+Sometimes you may want to check if there have been any model changes made since the last migration. This can help you know when you or a teammate forgot to add a migration. One way to do that is using [`dotnet ef migrations has-pending-model-changes`](xref:core/cli/dotnet#dotnet-ef-migrations-has-pending-model-changes):
 
 ```dotnetcli
 dotnet ef migrations has-pending-model-changes
