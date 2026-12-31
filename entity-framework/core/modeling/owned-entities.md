@@ -49,6 +49,9 @@ Owned types configured with `OwnsOne` or discovered through a reference navigati
 
 In order to understand how EF Core tracks these objects, it is useful to know that a primary key is created as a [shadow property](xref:core/modeling/shadow-properties) for the owned type. The value of the key of an instance of the owned type will be the same as the value of the key of the owner instance.
 
+> [!NOTE]
+> Because an owned entity is tracked as part of its owner's aggregate, replacing an owned entity instance on a tracked owner with a new instance that has the same primary key is detected by EF Core and issues an update for the existing row. In contrast, replacing a regular (non-owned) navigation property with another instance that has an already-tracked primary key throws an `InvalidOperationException`.
+
 ## Collections of owned types
 
 To configure a collection of owned types use `OwnsMany` in `OnModelCreating`.
