@@ -340,6 +340,12 @@ Adds migrations support for indexes on properties of complex types, which EF Cor
 
 [GitHub repository](https://github.com/CaffeinatedCoder/EFCore.ComplexIndexes) | [NuGet](https://www.nuget.org/packages/EFCore.ComplexIndexes)
 
+### AlephMapper
+
+Source generator that turns mappings written as ordinary C# methods into expressions for EF Core projections, and into methods that update an existing object. Nested mappings, helper methods and calculated properties are inlined, so that they can be translated to SQL. For EF Core: 10-11.
+
+[GitHub repository](https://github.com/Raffinert/AlephMapper) | [NuGet](https://www.nuget.org/packages/AlephMapper)
+
 ## API Integrations
 
 These packages are designed to integrate directly with EF Core to expose various APIs.
