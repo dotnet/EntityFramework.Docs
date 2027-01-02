@@ -90,6 +90,16 @@ internal class Program
 
         using (var context = new BloggingContext())
         {
+            #region CustomProjection4
+            var blog = context.Blogs
+                .Select(
+                    b =>
+                        new Blog { BlogId = b.BlogId, Url = b.Url });
+            #endregion
+        }
+
+        using (var context = new BloggingContext())
+        {
             #region ClientProjection
             var blogs = await context.Blogs
                 .OrderByDescending(blog => blog.Rating)

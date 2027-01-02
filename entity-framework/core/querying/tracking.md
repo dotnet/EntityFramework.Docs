@@ -2,7 +2,7 @@
 title: Tracking vs. No-Tracking Queries - EF Core
 description: Information on tracking and no-tracking queries in Entity Framework Core
 author: SamMonoRT
-ms.date: 3/15/2023
+ms.date: 1/2/2027
 uid: core/querying/tracking
 ---
 # Tracking vs. No-Tracking Queries
@@ -67,6 +67,10 @@ If the result set contains entity types coming out from LINQ composition, EF Cor
 If the result set doesn't contain any entity types, then no tracking is done. In the following query, we return an anonymous type with some of the values from the entity (but no instances of the actual entity type). There are no tracked entities coming out of the query.
 
 [!code-csharp[Main](../../../samples/core/Querying/Tracking/Program.cs#CustomProjection3)]
+
+In query results, EF Core tracks the entity instances that it materializes itself. If the query creates an instance with `new`, EF Core doesn't track it, even if its type is an entity type. Entity instances that EF Core materializes inside it are still tracked. In the following query, the `Blog` instances in the result aren't tracked, so `SaveChanges` doesn't persist changes to them.
+
+[!code-csharp[Main](../../../samples/core/Querying/Tracking/Program.cs#CustomProjection4)]
 
  EF Core supports doing client evaluation in the top-level projection. If EF Core materializes an entity instance for client evaluation, it will be tracked. Here, since we're passing `blog` entities to the client method `StandardizeURL`, EF Core will track the blog instances too.
 
